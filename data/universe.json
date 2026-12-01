@@ -1,0 +1,137 @@
+[
+  {
+    "code": "KS11",
+    "name": "코스피",
+    "kind": "index"
+  },
+  {
+    "code": "KS200",
+    "name": "코스피200",
+    "kind": "index"
+  },
+  {
+    "code": "KQ11",
+    "name": "코스닥",
+    "kind": "index"
+  },
+  {
+    "code": "091160",
+    "name": "KODEX 반도체",
+    "kind": "etf"
+  },
+  {
+    "code": "305720",
+    "name": "KODEX 2차전지산업",
+    "kind": "etf"
+  },
+  {
+    "code": "091170",
+    "name": "KODEX 은행",
+    "kind": "etf"
+  },
+  {
+    "code": "244580",
+    "name": "KODEX 바이오",
+    "kind": "etf"
+  },
+  {
+    "code": "091180",
+    "name": "KODEX 자동차",
+    "kind": "etf"
+  },
+  {
+    "code": "005930",
+    "name": "삼성전자",
+    "kind": "stock"
+  },
+  {
+    "code": "000660",
+    "name": "SK하이닉스",
+    "kind": "stock"
+  },
+  {
+    "code": "042700",
+    "name": "한미반도체",
+    "kind": "stock"
+  },
+  {
+    "code": "058470",
+    "name": "리노공업",
+    "kind": "stock"
+  },
+  {
+    "code": "000990",
+    "name": "DB하이텍",
+    "kind": "stock"
+  },
+  {
+    "code": "373220",
+    "name": "LG에너지솔루션",
+    "kind": "stock"
+  },
+  {
+    "code": "006400",
+    "name": "삼성SDI",
+    "kind": "stock"
+  },
+  {
+    "code": "247540",
+    "name": "에코프로비엠",
+    "kind": "stock"
+  },
+  {
+    "code": "003670",
+    "name": "포스코퓨처엠",
+    "kind": "stock"
+  },
+  {
+    "code": "005380",
+    "name": "현대차",
+    "kind": "stock"
+  },
+  {
+    "code": "000270",
+    "name": "기아",
+    "kind": "stock"
+  },
+  {
+    "code": "012330",
+    "name": "현대모비스",
+    "kind": "stock"
+  },
+  {
+    "code": "105560",
+    "name": "KB금융",
+    "kind": "stock"
+  },
+  {
+    "code": "055550",
+    "name": "신한지주",
+    "kind": "stock"
+  },
+  {
+    "code": "086790",
+    "name": "하나금융지주",
+    "kind": "stock"
+  },
+  {
+    "code": "207940",
+    "name": "삼성바이오로직스",
+    "kind": "stock"
+  },
+  {
+    "code": "068270",
+    "name": "셀트리온",
+    "kind": "stock"
+  },
+  {
+    "code": "035420",
+    "name": "NAVER",
+    "kind": "stock"
+  },
+  {
+    "code": "035720",
+    "name": "카카오",
+    "kind": "stock"
+  }
+]
