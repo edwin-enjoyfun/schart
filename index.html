@@ -607,15 +607,15 @@ const TCOLS=[
   {k:'excess',l:'초과수익',v:x=>x.r.excess,sep:1},
   {k:'n',l:'종목수',v:x=>x.b.holds.length}];
 // 열 너비 고정(px): #, 바스켓, 기준가, 전일대비, 기간수익률, 초과수익, 종목수 (2534px 화면에 4묶음이 나란히 들어가는 폭)
-const TW=[38,164,66,124,80,88,46];
+const TW=[38,158,60,120,86,86,58];
 let tblPage=0;
 const arrow=v=>v>0?'▲':v<0?'▼':'';
 function renderTable(items){
   const pl=PERIODS.find(p=>p[0]===period)[1];
   const th=c=>`<th data-k="${c.k}" class="${c.sep?'sep':''}">${c.l}${SORT.k===c.k?`<span class="ar">${SORT.dir>0?'▲':'▼'}</span>`:''}</th>`;
-  const TWS=TW.reduce((a,b)=>a+b,0);
-  const block=(rows,off)=>`<div class="tblwrap"><table class="rtbl" style="width:${TWS}px">
-    <colgroup>${TW.map(w=>`<col style="width:${w}px">`).join('')}</colgroup>
+  const TWS=TW.reduce((a,b)=>a+b,0);let tw=TW;
+  const block=(rows,off)=>`<div class="tblwrap"><table class="rtbl" style="width:${tw.reduce((a,b)=>a+b,0)}px">
+    <colgroup>${tw.map(w=>`<col style="width:${w}px">`).join('')}</colgroup>
     <thead><tr><th class="rk nosort">#</th>${TCOLS.map(th).join('')}</tr></thead>
     <tbody>${rows.map(({b,r},j)=>{const i=off+j;return `<tr data-i="${i}">
       <td class="rk">${i+1}</td>
@@ -633,6 +633,9 @@ function renderTable(items){
   const avail=innerHeight-(tb.getBoundingClientRect().top+scrollY)-extra;
   const rowsPer=Math.max(5,Math.floor((avail-headH-2)/rowH));
   const blocks=Math.max(1,Math.floor((T.clientWidth+12)/(TWS+2+12)));
+  // 오른쪽에 남는 폭은 묶음마다 나눠 열을 넓힘: 종목수 먼저(정렬 화살표 자리), 나머지는 바스켓 이름
+  const spare=Math.floor((T.clientWidth-blocks*(TWS+2)-(blocks-1)*12)/blocks);
+  if(spare>0){tw=[...TW];const nAdd=Math.min(spare,14);tw[6]+=nAdd;tw[1]+=spare-nAdd}
   const per=rowsPer*blocks,pages=Math.max(1,Math.ceil(items.length/per));
   tblPage=Math.min(tblPage,pages-1);
   let html='';
