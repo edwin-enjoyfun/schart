@@ -67,6 +67,10 @@ main{padding:16px 24px 24px}
 .cell .sub{font-size:13px;color:var(--ink2);margin:2px 0 4px;font-variant-numeric:tabular-nums;line-height:1.4}
 .cell .sub .l1,.cell .sub .l2{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .glg{font-size:12px;margin:0 0 0 8px}
+.tbbench{display:flex;align-items:center;gap:6px}
+.tbbench .vs{font-size:13px;color:var(--ink2);font-weight:600}
+.tbbench .picker{width:230px}
+.tbbench #benchRet{font-size:13px;font-variant-numeric:tabular-nums;white-space:nowrap}
 .cell .sub .bn{overflow:hidden;text-overflow:ellipsis;min-width:0}
 .cell .sub .nb{flex-shrink:0}
 .cell .legend{white-space:nowrap;overflow:hidden;font-size:12px;gap:8px}
@@ -125,6 +129,7 @@ th{font-weight:500;color:var(--ink2);font-size:12px}
 
 <div class="toolbar">
   <div class="seg" id="periods"></div>
+  <div class="tbbench"><span class="vs">vs</span><div id="benchPick"></div><span id="benchRet"></span></div>
   <select id="sortSel" aria-label="정렬">
     <option value="desc">초과수익 높은 순</option>
     <option value="asc">초과수익 낮은 순</option>
@@ -151,8 +156,6 @@ th{font-weight:500;color:var(--ink2);font-size:12px}
     <div class="meta">ETF PDF처럼 종목과 비중을 입력하세요. 비중 합계가 100%가 되어야 저장됩니다.</div>
     <label for="fName">바스켓 이름</label>
     <input id="fName" style="width:100%" maxlength="30" placeholder="반도체 5종 동일가중">
-    <label for="fBench">비교 기준(벤치마크)</label>
-    <div id="fBench"></div>
     <label>구성 종목과 비중(%)</label>
     <div id="fHolds"></div>
     <div class="row" style="justify-content:space-between;margin-top:8px">
@@ -315,7 +318,7 @@ function compute(b,period){
   const s=baseIndex(period),e=DB.dates.length-1;
   const tot=b.holds.reduce((a,h)=>a+h[1],0)||1;
   const hs=b.holds.filter(h=>DB.series[h[0]]).map(h=>({code:h[0],w:h[1]/tot,p:DB.series[h[0]].close}));
-  const bp=DB.series[b.bench]?DB.series[b.bench].close:null;
+  const bp=DB.series[BENCH]?DB.series[BENCH].close:null;
   const labels=[],idx=[],ben=[],ex=[];const contrib=hs.map(()=>0);
   let I=1;
   for(let t=s;t<=e;t++){
@@ -342,6 +345,7 @@ function compute(b,period){
 const LS='synthchart.baskets.v1';
 let baskets=[],period='3M',sortMode='desc';
 let view=(()=>{try{return localStorage.getItem('synthchart.view')==='table'?'table':'chart'}catch(e){return 'chart'}})();
+let BENCH=(()=>{try{return localStorage.getItem('synthchart.bench')||'KS11'}catch(e){return 'KS11'}})(); // 모든 바스켓에 공통으로 쓰는 벤치마크(툴바에서 선택)
 let tblSort=null; // 표에서 열 제목을 눌러 정한 정렬 {k,dir}. null이면 상단 정렬 선택을 따름
 function loadBaskets(){
   try{const v=JSON.parse(localStorage.getItem(LS));if(Array.isArray(v)&&v.length)return v}catch(e){}
@@ -349,7 +353,7 @@ function loadBaskets(){
 }
 function saveBaskets(){try{localStorage.setItem(LS,JSON.stringify(baskets))}catch(e){}}
 function encodeShare(b){
-  const json=JSON.stringify({n:b.name,b:b.bench,h:b.holds});
+  const json=JSON.stringify({n:b.name,h:b.holds});
   return btoa(unescape(encodeURIComponent(json))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
 }
 function decodeShare(s){
@@ -357,7 +361,7 @@ function decodeShare(s){
     s=s.replace(/-/g,'+').replace(/_/g,'/');while(s.length%4)s+='=';
     const o=JSON.parse(decodeURIComponent(escape(atob(s))));
     if(!o||!o.n||!o.b||!Array.isArray(o.h))return null;
-    return {id:'s'+Date.now(),name:String(o.n).slice(0,30),bench:o.b,holds:o.h.filter(h=>Array.isArray(h)&&h.length===2).map(h=>[String(h[0]),Number(h[1])||0])};
+    return {id:'s'+Date.now(),name:String(o.n).slice(0,30),holds:o.h.filter(h=>Array.isArray(h)&&h.length===2).map(h=>[String(h[0]),Number(h[1])||0])};
   }catch(e){return null}
 }
 function shareUrl(b){return location.origin+location.pathname+'#b='+encodeShare(b)}
@@ -416,6 +420,8 @@ function renderGrid(){
   const g=$('grid');
   $('viewSeg').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x.dataset.v===view));
   g.style.display=view==='table'?'none':'';$('tbl').style.display=view==='table'?'':'none';
+  $('benchRet').innerHTML=items.length?`<span class="${cls(items[0].r.bret)}">${fmtP(items[0].r.bret)}</span>`:'';
+  if(items.length)$('baseInfo').textContent=`기준일 ${items[0].r.baseDate} = 100 → ${items[0].r.endDate}`;
   if(view==='table'&&items.length){renderTable(items);return}
   if(!items.length){g.innerHTML='<div class="empty">아직 바스켓이 없습니다. 오른쪽 위 <b>+ 바스켓 만들기</b>로 시작하세요.</div>';$('baseInfo').textContent='';return}
   const r0=items[0].r;
@@ -423,7 +429,6 @@ function renderGrid(){
   g.innerHTML=items.map(({b,r},i)=>`
     <div class="cell" data-id="${esc(b.id)}">
       <div class="top"><div class="name"><span class="rank">${i+1}</span>${esc(b.name)}</div><div class="ex ${cls(r.ret)}">${fmtP(r.ret)}</div></div>
-      <div class="sub"><div class="l1">vs ${esc(nameOf(b.bench))}</div><div class="l2"><span class="${cls(r.bret)}">${fmtP(r.bret)}</span> / 초과 <span class="${cls(r.excess)}">${fmtPP(r.excess)}</span></div></div>
       <div class="chart"><canvas></canvas></div>
       <div class="foot"><span>${b.holds.length}종목</span>
         <span class="acts">
@@ -459,13 +464,10 @@ const TCOLS=[
   {k:'level',l:'기준가',v:x=>x.r.level},
   {k:'dpct',l:'전일대비',v:x=>x.r.dpct},
   {k:'ret',l:'기간수익률',v:x=>x.r.ret},
-  {k:'bench',l:'벤치마크',v:x=>nameOf(x.b.bench),sep:1},
-  {k:'bdpct',l:'전일대비',v:x=>x.r.bdpct},
-  {k:'bret',l:'기간수익률',v:x=>x.r.bret},
   {k:'excess',l:'초과수익',v:x=>x.r.excess,sep:1},
   {k:'n',l:'종목수',v:x=>x.b.holds.length}];
-// 열 너비 고정(px): #, 바스켓, 기준가, 전일대비, 기간수익률, 벤치마크, 전일대비, 기간수익률, 초과수익, 종목수
-const TW=[44,190,90,150,100,170,90,100,110,70];
+// 열 너비 고정(px): #, 바스켓, 기준가, 전일대비, 기간수익률, 초과수익, 종목수
+const TW=[44,190,90,150,100,110,70];
 const arrow=v=>v>0?'▲':v<0?'▼':'';
 function renderTable(items){
   if(tblSort){const c=TCOLS.find(c=>c.k===tblSort.k);
@@ -481,14 +483,11 @@ function renderTable(items){
       <td>${r.level.toFixed(2)}</td>
       <td class="${cls(r.dpct)}">${arrow(r.dchg)}${Math.abs(r.dchg).toFixed(2)} (${fmtP(r.dpct)})</td>
       <td class="${cls(r.ret)}">${fmtP(r.ret)}</td>
-      <td class="sep bn" style="text-align:left">${esc(nameOf(b.bench))}</td>
-      <td class="${cls(r.bdpct)}">${fmtP(r.bdpct)}</td>
-      <td class="${cls(r.bret)}">${fmtP(r.bret)}</td>
       <td class="sep ex ${cls(r.excess)}"><b>${fmtPP(r.excess)}</b></td>
       <td>${b.holds.length}</td></tr>`).join('')}</tbody></table></div>
-    <div class="meta" style="margin-top:6px">기준가 = ${esc(pl)} 시작일(${esc(items[0].r.baseDate)}) = 100 · 전일대비는 KRX 종가 기준 · 열 제목을 누르면 정렬</div>`;
+    <div class="meta" style="margin-top:6px">벤치마크 ${esc(nameOf(BENCH))} · 기준가 = ${esc(pl)} 시작일(${esc(items[0].r.baseDate)}) = 100 · 전일대비는 KRX 종가 기준 · 열 제목을 누르면 정렬</div>`;
   $('tbl').querySelectorAll('th[data-k]').forEach(h=>h.onclick=()=>{
-    const k=h.dataset.k;const textCol=k==='name'||k==='bench';
+    const k=h.dataset.k;const textCol=k==='name';
     tblSort=tblSort&&tblSort.k===k?{k,dir:-tblSort.dir}:{k,dir:textCol?1:-1};renderGrid()});
   $('tbl').querySelectorAll('tbody tr').forEach(tr=>tr.onclick=()=>openDetail(items[+tr.dataset.i].b));
 }
@@ -508,11 +507,11 @@ function openDetail(b){
   detCharts.forEach(c=>c.destroy());detCharts=[];
   const r=compute(b,period);
   $('detTitle').textContent=b.name;
-  $('detSub').textContent=`vs ${nameOf(b.bench)} · ${PERIODS.find(p=>p[0]===period)[1]} · 기준일 ${r.baseDate} = 100`;
-  $('detBenchLg').innerHTML=`<span class="sw b"></span>${esc(nameOf(b.bench))}`;
+  $('detSub').textContent=`vs ${nameOf(BENCH)} · ${PERIODS.find(p=>p[0]===period)[1]} · 기준일 ${r.baseDate} = 100`;
+  $('detBenchLg').innerHTML=`<span class="sw b"></span>${esc(nameOf(BENCH))}`;
   $('detKpis').innerHTML=`
     <div class="kpi"><div class="l">내 합성지수</div><div class="v ${cls(r.ret)}">${fmtP(r.ret)}</div></div>
-    <div class="kpi"><div class="l">${esc(nameOf(b.bench))}</div><div class="v ${cls(r.bret)}">${fmtP(r.bret)}</div></div>
+    <div class="kpi"><div class="l">${esc(nameOf(BENCH))}</div><div class="v ${cls(r.bret)}">${fmtP(r.bret)}</div></div>
     <div class="kpi"><div class="l">초과수익</div><div class="v ${cls(r.excess)}">${fmtPP(r.excess)}</div></div>`;
   const rows=[...r.rows].sort((a,z)=>z.c-a.c);
   $('detTable').innerHTML='<tr><th>종목</th><th>비중</th><th>종목 수익률</th><th>기여도</th></tr>'+
@@ -584,8 +583,6 @@ function openEditor(b){
   editing=b||null;
   $('editTitle').textContent=b?'바스켓 편집':'바스켓 만들기';
   $('fName').value=b?b.name:'';
-  const benches=Object.keys(DB.series).filter(isBenchKind);
-  makePicker($('fBench'),benches,b?b.bench:'KS11','벤치마크 검색 (예: 코스피200, KODEX 반도체)');
   $('fHolds').innerHTML='';
   (b?b.holds:[['',''],['','']]).forEach(h=>addHoldRow(h[0],h[1]));
   updSum();$('editOv').classList.add('show');$('fName').focus();
@@ -605,11 +602,10 @@ $('fSave').onclick=()=>{
   if(!name)return err('바스켓 이름을 입력하세요.');
   if(!holds.length)return err('종목을 1개 이상 추가하세요.');
   if(holds.some(h=>!h[0]))return err('종목을 검색해서 목록에서 골라 주세요.');
-  if(!$('fBench').dataset.code)return err('벤치마크를 검색해서 목록에서 골라 주세요.');
   const codes=holds.map(h=>h[0]);if(new Set(codes).size!==codes.length)return err('같은 종목이 두 번 들어갔습니다.');
   if(holds.some(h=>h[1]<=0))return err('비중은 0보다 커야 합니다.');
   const s=holds.reduce((a,h)=>a+h[1],0);if(Math.abs(s-100)>=0.05)return err(`비중 합계가 ${Math.round(s*10)/10}%입니다. 100%로 맞춰주세요.`);
-  const nb={id:editing?editing.id:'u'+Date.now(),name,bench:$('fBench').dataset.code,holds};
+  const nb={id:editing?editing.id:'u'+Date.now(),name,holds};
   if(editing)baskets=baskets.map(x=>x.id===editing.id?nb:x);else baskets.push(nb);
   saveBaskets();$('editOv').classList.remove('show');renderGrid();toast('저장했습니다');
 };
@@ -619,9 +615,9 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'){$('editOv').classLi
 function checkShared(){
   const m=location.hash.match(/#b=([A-Za-z0-9_-]+)/);if(!m)return;
   const b=decodeShare(m[1]);
-  if(!b||!DB.series[b.bench]||b.holds.some(h=>!DB.series[h[0]])){toast('공유 링크를 읽을 수 없습니다');return}
+  if(!b||b.holds.some(h=>!DB.series[h[0]])){toast('공유 링크를 읽을 수 없습니다');return}
   const el=$('shareBanner');
-  el.innerHTML=`<div class="banner"><span>공유받은 바스켓 <b>${esc(b.name)}</b> (vs ${esc(nameOf(b.bench))}, ${b.holds.length}종목)</span>
+  el.innerHTML=`<div class="banner"><span>공유받은 바스켓 <b>${esc(b.name)}</b> (${b.holds.length}종목)</span>
     <span class="spacer"></span><button id="sbView">미리보기</button><button class="primary" id="sbAdd">내 목록에 추가</button><button class="ghost" id="sbX">닫기</button></div>`;
   const clear=()=>{el.innerHTML='';history.replaceState(null,'',location.pathname+location.search)};
   $('sbView').onclick=()=>openDetail(b);
@@ -639,6 +635,8 @@ matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>renderG
   if(DB.sample){badge.textContent='샘플 데이터 (실제 시세 아님)';badge.classList.add('sample')}
   else badge.textContent='종가 기준 '+DB.updated;
   baskets=loadBaskets();
+  if(!DB.series[BENCH])BENCH='KS11';
+  makePicker($('benchPick'),Object.keys(DB.series).filter(isBenchKind),BENCH,'벤치마크 검색',c=>{if(!c)return;BENCH=c;try{localStorage.setItem('synthchart.bench',c)}catch(e){}renderGrid()});
   renderPeriods();renderGrid();checkShared();
 })();
 </script>
