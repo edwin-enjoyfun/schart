@@ -56,7 +56,7 @@ main{padding:16px 24px 24px}
 .rtbl th:nth-child(2),.rtbl th[data-k=bench]{text-align:left}
 /* 격자: 한 줄 최대 10칸, 칸 최소 220px (좁은 화면에서는 자동으로 칸 수가 줄어듦) */
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(max(220px,calc((100% - 90px)/10)),1fr));gap:10px}
-.cell .chart{position:relative;aspect-ratio:1.45/1;min-height:130px}
+.cell .chart{position:relative;height:var(--ch,150px)}
 .cell{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 10px 6px;cursor:pointer;transition:border-color .15s}
 .cell:hover{border-color:var(--line2)}
 .cell .top{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
@@ -80,8 +80,13 @@ main{padding:16px 24px 24px}
 .sw.u{width:12px;height:10px;border:0;background:var(--under-bg);border-radius:2px}
 .plabel{font-size:11px;color:var(--ink3);margin-top:4px}
 .cell .foot{display:flex;justify-content:space-between;align-items:center;margin-top:2px;font-size:12px;color:var(--ink3)}
-.cell .foot .acts{display:flex;gap:0}
-.cell .foot .acts button{padding:3px 5px}
+.cell .foot .gear{padding:0 4px;font-size:16px;line-height:1;color:var(--ink3)}
+.cell .foot .gear:hover{color:var(--ink)}
+.pager{display:flex;justify-content:center;align-items:center;gap:10px;margin-top:12px;font-size:14px;color:var(--ink2);font-variant-numeric:tabular-nums}
+.pager button{padding:4px 12px}
+.pager button:disabled{opacity:.35;cursor:default}
+.setrow{display:grid;grid-template-columns:120px 1fr;gap:10px;align-items:center;margin:10px 0}
+.setrow select{width:120px}
 .empty{padding:40px;text-align:center;color:var(--ink2);border:1px dashed var(--line2);border-radius:12px}
 .banner{margin:12px 24px 0;padding:10px 14px;border-radius:10px;border:1px solid var(--accent);display:flex;gap:12px;align-items:center;flex-wrap:wrap}
 .overlay{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:flex-start;justify-content:center;z-index:20;overflow:auto;padding:40px 16px}
@@ -123,6 +128,7 @@ th{font-weight:500;color:var(--ink2);font-size:12px}
   <span class="meta">내 바스켓(합성지수) vs 벤치마크 — 아웃퍼폼 / 언더퍼폼 한눈에 보기</span>
   <span class="spacer"></span>
   <span id="dataBadge" class="badge">데이터 불러오는 중…</span>
+  <button id="btnSet" title="화면 설정">⚙ 설정</button>
   <button class="primary" id="btnNew">+ 바스켓 만들기</button>
 </header>
 
@@ -144,9 +150,25 @@ th{font-weight:500;color:var(--ink2);font-size:12px}
 
 <main>
   <div class="grid" id="grid"></div>
+  <div class="pager" id="pager"></div>
   <div id="tbl"></div>
 </main>
 
+
+<!-- 화면 설정 -->
+<div class="overlay" id="setOv">
+  <div class="dialog" role="dialog" aria-labelledby="setTitle" style="max-width:420px">
+    <h2 id="setTitle">화면 설정</h2>
+    <div class="meta">한 페이지에 보여 줄 차트 수를 정합니다. 칸 높이는 화면 높이에 맞춰 자동으로 조절됩니다.</div>
+    <div class="setrow"><label for="sCols" style="margin:0">가로 (칸 수)</label><select id="sCols"></select></div>
+    <div class="setrow"><label for="sRows" style="margin:0">세로 (줄 수)</label><select id="sRows"></select></div>
+    <div class="meta" id="sInfo"></div>
+    <div class="row" style="justify-content:flex-end;margin-top:12px">
+      <button id="sCancel">취소</button>
+      <button class="primary" id="sSave">적용</button>
+    </div>
+  </div>
+</div>
 
 <!-- 바스켓 편집 -->
 <div class="overlay" id="editOv">
@@ -166,6 +188,9 @@ th{font-weight:500;color:var(--ink2);font-size:12px}
     </div>
     <div class="err" id="fErr"></div>
     <div class="row" style="justify-content:flex-end;margin-top:8px">
+      <button id="fShare">공유 링크 복사</button>
+      <button id="fDel" style="color:var(--up)">삭제</button>
+      <span class="spacer" style="flex:1"></span>
       <button id="fCancel">취소</button>
       <button class="primary" id="fSave">저장</button>
     </div>
@@ -360,7 +385,10 @@ const LS='synthchart.baskets.v1';
 let baskets=[],period='3M',sortMode='desc';
 let view=(()=>{try{return localStorage.getItem('synthchart.view')==='table'?'table':'chart'}catch(e){return 'chart'}})();
 let BENCH=(()=>{try{return localStorage.getItem('synthchart.bench')||'KS11'}catch(e){return 'KS11'}})(); // 모든 바스켓에 공통으로 쓰는 벤치마크(툴바에서 선택)
-let tblSort=null; // 표에서 열 제목을 눌러 정한 정렬 {k,dir}. null이면 상단 정렬 선택을 따름
+let tblSort=null;
+// 화면 설정: 한 페이지에 가로 COLS칸 × 세로 ROWS줄
+let LAYOUT=(()=>{try{const v=JSON.parse(localStorage.getItem('synthchart.layout'));if(v&&v.cols>0&&v.rows>0)return v}catch(e){}return {cols:10,rows:2}})();
+let page=0; // 표에서 열 제목을 눌러 정한 정렬 {k,dir}. null이면 상단 정렬 선택을 따름
 function loadBaskets(){
   try{const v=JSON.parse(localStorage.getItem(LS));if(Array.isArray(v)&&v.length){
     // 예전에 저장된 목록이 있으면 새로 생긴 기본 바스켓만 한 번 덧붙임(사용자가 만든·지운 것은 그대로)
@@ -441,37 +469,42 @@ function renderGrid(){
   else items.sort((a,z)=>a.b.name.localeCompare(z.b.name,'ko'));
   const g=$('grid');
   $('viewSeg').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x.dataset.v===view));
-  g.style.display=view==='table'?'none':'';$('tbl').style.display=view==='table'?'':'none';
+  g.style.display=view==='table'?'none':'';$('pager').style.display=view==='table'?'none':'';$('tbl').style.display=view==='table'?'':'none';
   if(items.length)$('baseInfo').textContent=`기준일 ${items[0].r.baseDate} = 100 → ${items[0].r.endDate}`;
   if(view==='table'&&items.length){renderTable(items);return}
-  if(!items.length){g.innerHTML='<div class="empty">아직 바스켓이 없습니다. 오른쪽 위 <b>+ 바스켓 만들기</b>로 시작하세요.</div>';$('baseInfo').textContent='';return}
+  if(!items.length){$('pager').innerHTML='';g.style.gridTemplateColumns='';g.innerHTML='<div class="empty">아직 바스켓이 없습니다. 오른쪽 위 <b>+ 바스켓 만들기</b>로 시작하세요.</div>';$('baseInfo').textContent='';return}
   const r0=items[0].r;
   $('baseInfo').textContent=`기준일 ${r0.baseDate} = 100 → ${r0.endDate}`;
-  g.innerHTML=items.map(({b,r},i)=>`
+  // 페이지 나누기: 화면이 좁으면 칸 수를 자동으로 줄임(칸 최소 170px)
+  const gw=g.parentElement.clientWidth-48;
+  const cols=Math.max(1,Math.min(LAYOUT.cols,Math.floor((gw+10)/180)));
+  const per=cols*LAYOUT.rows,pages=Math.max(1,Math.ceil(items.length/per));
+  page=Math.min(page,pages-1);
+  const off=page*per,shown=items.slice(off,off+per);
+  g.style.gridTemplateColumns=`repeat(${cols},minmax(0,1fr))`;
+  g.innerHTML=shown.map(({b,r},j)=>{const i=off+j;return `
     <div class="cell" data-id="${esc(b.id)}">
       <div class="top"><div class="name"><span class="rank">${i+1}</span>${esc(b.name)}</div><div class="ex ${cls(r.ret)}">${fmtP(r.ret)}</div></div>
       <div class="chart"><canvas></canvas></div>
-      <div class="foot"><span>${b.holds.length}종목</span>
-        <span class="acts">
-          <button class="ghost" data-act="share">공유</button>
-          <button class="ghost" data-act="edit">편집</button>
-          <button class="ghost" data-act="del">삭제</button>
-        </span></div>
-    </div>`).join('');
-  g.querySelectorAll('.cell').forEach((el,i)=>{
-    const cv=el.querySelectorAll('canvas');const r=items[i].r;
+      <div class="foot"><span>${b.holds.length}종목</span><button class="ghost gear" data-act="edit" title="편집·공유·삭제" aria-label="편집">⚙</button></div>
+    </div>`}).join('');
+  // 세로 줄 수가 화면 높이에 들어가도록 차트 높이 계산
+  const pg=$('pager');
+  pg.innerHTML=pages>1?`<button id="pgPrev" ${page?'':'disabled'}>◀</button><span>${page+1} / ${pages}</span><button id="pgNext" ${page<pages-1?'':'disabled'}>▶</button>`:'';
+  if(pages>1){$('pgPrev').onclick=()=>{page--;renderGrid();scrollTo(0,0)};$('pgNext').onclick=()=>{page++;renderGrid();scrollTo(0,0)}}
+  const c0=g.querySelector('.cell');
+  if(c0){
+    const nonChart=c0.offsetHeight-c0.querySelector('.chart').offsetHeight;
+    const avail=innerHeight-(g.getBoundingClientRect().top+scrollY)-(pages>1?pg.offsetHeight+12:0)-20;
+    const ch=Math.floor((avail-10*(LAYOUT.rows-1))/LAYOUT.rows)-nonChart;
+    g.style.setProperty('--ch',Math.max(70,ch)+'px');
+  }
+  g.querySelectorAll('.cell').forEach((el,j)=>{
+    const i=off+j;const cv=el.querySelectorAll('canvas');const r=items[i].r;
     charts.push(priceChart(cv[0],r,true));
     el.onclick=ev=>{
       const act=ev.target.dataset&&ev.target.dataset.act;const b=items[i].b;
-      if(act){ev.stopPropagation();
-        if(act==='share')copyShare(b);
-        if(act==='edit')openEditor(b);
-        if(act==='del'){
-          if(ev.target.dataset.armed){baskets=baskets.filter(x=>x.id!==b.id);saveBaskets();renderGrid();toast('삭제했습니다')}
-          else{ev.target.dataset.armed='1';ev.target.textContent='삭제 확인';ev.target.style.color='var(--up)';
-            setTimeout(()=>{if(ev.target.isConnected){delete ev.target.dataset.armed;ev.target.textContent='삭제';ev.target.style.color=''}},3000)}
-        }
-        return}
+      if(act==='edit'){ev.stopPropagation();openEditor(b);return}
       openDetail(b);
     };
   });
@@ -602,6 +635,7 @@ function updSum(){
 }
 function openEditor(b){
   editing=b||null;
+  $('fShare').style.display=$('fDel').style.display=b?'':'none';delete $('fDel').dataset.armed;$('fDel').textContent='삭제';
   $('editTitle').textContent=b?'바스켓 편집':'바스켓 만들기';
   $('fName').value=b?b.name:'';
   $('fHolds').innerHTML='';
@@ -617,6 +651,13 @@ $('fEqual').onclick=()=>{
   updSum();
 };
 $('fCancel').onclick=()=>$('editOv').classList.remove('show');
+$('fShare').onclick=()=>{if(editing)copyShare(editing)};
+$('fDel').onclick=e=>{
+  const t=e.currentTarget;if(!editing)return;
+  if(t.dataset.armed){baskets=baskets.filter(x=>x.id!==editing.id);saveBaskets();$('editOv').classList.remove('show');renderGrid();toast('삭제했습니다');return}
+  t.dataset.armed='1';t.textContent='한 번 더 누르면 삭제';
+  setTimeout(()=>{delete t.dataset.armed;t.textContent='삭제'},3000);
+};
 $('fSave').onclick=()=>{
   const name=$('fName').value.trim();const holds=readHolds();
   const err=m=>{$('fErr').textContent=m};
@@ -630,7 +671,7 @@ $('fSave').onclick=()=>{
   if(editing)baskets=baskets.map(x=>x.id===editing.id?nb:x);else baskets.push(nb);
   saveBaskets();$('editOv').classList.remove('show');renderGrid();toast('저장했습니다');
 };
-document.addEventListener('keydown',e=>{if(e.key==='Escape'){$('editOv').classList.remove('show');$('detOv').classList.remove('show')}});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){$('setOv').classList.remove('show');$('editOv').classList.remove('show');$('detOv').classList.remove('show')}});
 
 /* ---------- 공유 링크로 들어온 경우 ---------- */
 function checkShared(){
@@ -646,7 +687,17 @@ function checkShared(){
   $('sbX').onclick=clear;
 }
 
-$('sortSel').onchange=e=>{sortMode=e.target.value;tblSort=null;renderGrid()};
+$('sortSel').onchange=e=>{sortMode=e.target.value;tblSort=null;page=0;renderGrid()};
+/* ---------- 화면 설정 ---------- */
+$('sCols').innerHTML=Array.from({length:12},(_,i)=>`<option value="${i+1}">${i+1}칸</option>`).join('');
+$('sRows').innerHTML=Array.from({length:6},(_,i)=>`<option value="${i+1}">${i+1}줄</option>`).join('');
+const sInfo=()=>{$('sInfo').textContent=`한 페이지 ${$('sCols').value*$('sRows').value}개 · 전체 ${baskets.length}개`};
+$('sCols').onchange=$('sRows').onchange=sInfo;
+$('btnSet').onclick=()=>{$('sCols').value=LAYOUT.cols;$('sRows').value=LAYOUT.rows;sInfo();$('setOv').classList.add('show')};
+$('sCancel').onclick=()=>$('setOv').classList.remove('show');
+$('sSave').onclick=()=>{LAYOUT={cols:+$('sCols').value,rows:+$('sRows').value};try{localStorage.setItem('synthchart.layout',JSON.stringify(LAYOUT))}catch(e){}
+  page=0;$('setOv').classList.remove('show');renderGrid()};
+let rzT;addEventListener('resize',()=>{clearTimeout(rzT);rzT=setTimeout(()=>{if(view==='chart')renderGrid()},200)});
 $('viewSeg').querySelectorAll('button').forEach(x=>x.onclick=()=>{view=x.dataset.v;try{localStorage.setItem('synthchart.view',view)}catch(e){}renderGrid()});
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>renderGrid());
 
