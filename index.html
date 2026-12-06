@@ -37,13 +37,14 @@ header h1{font-size:18px;margin:0;font-weight:600}
 .seg button.on{background:var(--ink);color:var(--bg)}
 .meta{font-size:12px;color:var(--ink3)}
 main{padding:16px 24px 24px}
-.tblwrap{background:var(--card);border:1px solid var(--line);border-radius:12px;overflow-x:auto;width:max-content;max-width:100%}
+.tblwrap{background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden;width:max-content;max-width:100%}
 .rtbl{font-size:13px;table-layout:fixed;width:auto}
 .rtbl td.nm,.rtbl td.bn{overflow:hidden;text-overflow:ellipsis}
 .rtbl th{padding:9px 6px;white-space:nowrap;cursor:pointer;user-select:none;border-bottom:1px solid var(--line2)}
 .rtbl th:hover{color:var(--ink)}
 .rtbl th.nosort{cursor:default}
-.rtbl th .ar{font-size:10px;margin-left:3px;color:var(--ink)}
+.rtbl th .ar{font-size:9px;margin-left:1px;color:var(--ink)}
+.rtbl th{overflow:hidden;text-overflow:clip}
 .rtbl td{padding:9px 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tblcols{display:flex;gap:12px;align-items:flex-start}
 .rtbl td.rk{color:var(--ink3);text-align:center;padding-left:2px;padding-right:2px;text-overflow:clip}
@@ -138,9 +139,6 @@ th{font-weight:500;color:var(--ink2);font-size:12px}
 <div class="toolbar">
   <div class="seg" id="periods"></div>
   <select id="sortSel" aria-label="정렬">
-    <option value="desc">초과수익 높은 순</option>
-    <option value="asc">초과수익 낮은 순</option>
-    <option value="name">이름 순</option>
   </select>
   <div class="tbbench"><span class="vs">BM</span><div id="benchPick"></div></div>
   <div class="seg" id="viewSeg" aria-label="보기 방식"><button data-v="chart">📈 차트</button><button data-v="table">📋 표</button></div>
@@ -472,10 +470,15 @@ function compute(b,period){
    3. 상태 저장 (브라우저 localStorage) + 공유 링크
    ========================================================= */
 const LS='synthchart.baskets.v1';
-let baskets=[],period='3M',sortMode='desc';
+let baskets=[],period='3M';
 let view=(()=>{try{return localStorage.getItem('synthchart.view')==='table'?'table':'chart'}catch(e){return 'chart'}})();
 let BENCH=(()=>{try{return localStorage.getItem('synthchart.bench')||'KS11'}catch(e){return 'KS11'}})(); // 모든 바스켓에 공통으로 쓰는 벤치마크(툴바에서 선택)
-let tblSort=null;
+// 정렬: 툴바 드롭다운과 표 열 제목이 같은 상태를 씀 {k:열, dir:1 오름 / -1 내림}
+let SORT=(()=>{try{const v=JSON.parse(localStorage.getItem('synthchart.sort'));if(v&&v.k)return v}catch(e){}return {k:'excess',dir:-1}})();
+const SORT_OPTS=[['excess',-1,'초과수익 높은 순'],['excess',1,'초과수익 낮은 순'],['ret',-1,'기간수익률 높은 순'],['ret',1,'기간수익률 낮은 순'],
+  ['dpct',-1,'전일대비 높은 순'],['dpct',1,'전일대비 낮은 순'],['level',-1,'기준가 높은 순'],['level',1,'기준가 낮은 순'],
+  ['name',1,'이름 순 (가나다)'],['name',-1,'이름 역순'],['n',-1,'종목수 많은 순'],['n',1,'종목수 적은 순']];
+function setSort(k,dir){SORT={k,dir};try{localStorage.setItem('synthchart.sort',JSON.stringify(SORT))}catch(e){}$('sortSel').value=k+':'+dir;page=0;tblPage=0;renderGrid()}
 // 화면 설정: 한 페이지에 가로 COLS칸 × 세로 ROWS줄
 let LAYOUT=(()=>{try{const v=JSON.parse(localStorage.getItem('synthchart.layout'));if(v&&v.cols>0&&v.rows>0)return v}catch(e){}return {cols:8,rows:5}})();
 let page=0; // 표에서 열 제목을 눌러 정한 정렬 {k,dir}. null이면 상단 정렬 선택을 따름
@@ -555,9 +558,8 @@ function renderPeriods(){
 function renderGrid(){
   charts.forEach(c=>c.destroy());charts=[];
   const items=baskets.map(b=>({b,r:compute(b,period)}));
-  if(sortMode==='desc')items.sort((a,z)=>z.r.excess-a.r.excess);
-  else if(sortMode==='asc')items.sort((a,z)=>a.r.excess-z.r.excess);
-  else items.sort((a,z)=>a.b.name.localeCompare(z.b.name,'ko'));
+  {const c=TCOLS.find(c=>c.k===SORT.k)||TCOLS.find(c=>c.k==='excess');
+   items.sort((a,z)=>{const x=c.v(a),y=c.v(z);return (typeof x==='string'?x.localeCompare(y,'ko'):x-y)*SORT.dir})}
   const g=$('grid');
   $('viewSeg').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x.dataset.v===view));
   g.style.display=view==='table'?'none':'';$('pager').style.display=view==='table'?'none':'';$('tbl').style.display=view==='table'?'':'none';
@@ -609,10 +611,8 @@ const TW=[38,164,66,124,80,88,46];
 let tblPage=0;
 const arrow=v=>v>0?'▲':v<0?'▼':'';
 function renderTable(items){
-  if(tblSort){const c=TCOLS.find(c=>c.k===tblSort.k);
-    items.sort((a,z)=>{const x=c.v(a),y=c.v(z);return (typeof x==='string'?x.localeCompare(y,'ko'):x-y)*tblSort.dir})}
   const pl=PERIODS.find(p=>p[0]===period)[1];
-  const th=c=>`<th data-k="${c.k}" class="${c.sep?'sep':''}">${c.l}${tblSort&&tblSort.k===c.k?`<span class="ar">${tblSort.dir>0?'▲':'▼'}</span>`:''}</th>`;
+  const th=c=>`<th data-k="${c.k}" class="${c.sep?'sep':''}">${c.l}${SORT.k===c.k?`<span class="ar">${SORT.dir>0?'▲':'▼'}</span>`:''}</th>`;
   const TWS=TW.reduce((a,b)=>a+b,0);
   const block=(rows,off)=>`<div class="tblwrap"><table class="rtbl" style="width:${TWS}px">
     <colgroup>${TW.map(w=>`<col style="width:${w}px">`).join('')}</colgroup>
@@ -641,7 +641,7 @@ function renderTable(items){
   if(pages>1){$('tpPrev').onclick=()=>{tblPage--;renderGrid()};$('tpNext').onclick=()=>{tblPage++;renderGrid()}}
   T.querySelectorAll('th[data-k]').forEach(h=>h.onclick=()=>{
     const k=h.dataset.k;const textCol=k==='name';
-    tblSort=tblSort&&tblSort.k===k?{k,dir:-tblSort.dir}:{k,dir:textCol?1:-1};tblPage=0;renderGrid()});
+    SORT.k===k?setSort(k,-SORT.dir):setSort(k,textCol?1:-1)});
   T.querySelectorAll('tbody tr').forEach(tr=>tr.onclick=()=>openDetail(items[+tr.dataset.i].b));
 }
 
@@ -791,7 +791,9 @@ function checkShared(){
   $('sbX').onclick=clear;
 }
 
-$('sortSel').onchange=e=>{sortMode=e.target.value;tblSort=null;page=0;renderGrid()};
+$('sortSel').innerHTML=SORT_OPTS.map(([k,d,l])=>`<option value="${k}:${d}">${l}</option>`).join('');
+$('sortSel').value=SORT.k+':'+SORT.dir;
+$('sortSel').onchange=e=>{const [k,d]=e.target.value.split(':');setSort(k,+d)};
 /* ---------- 화면 설정 ---------- */
 $('sRows').innerHTML=Array.from({length:6},(_,i)=>`<option value="${i+1}">${i+1}줄</option>`).join('');
 // 지금 화면에 들어가는 최대 가로 칸 수 (칸 폭 고정이라 화면 폭으로 정해짐)
