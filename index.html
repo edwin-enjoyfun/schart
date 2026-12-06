@@ -54,7 +54,8 @@ main{padding:16px 24px 24px}
 .rtbl tbody tr:hover td{background:var(--bg)}
 .rtbl td.ex{font-size:14px}
 .rtbl th:nth-child(2),.rtbl th[data-k=bench]{text-align:left}
-.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(max(340px,calc((100% - 48px)/4)),1fr));gap:16px}
+.cell .chart{position:relative;aspect-ratio:2.1/1;min-height:160px}
 .cell{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px 8px;cursor:pointer;transition:border-color .15s}
 .cell:hover{border-color:var(--line2)}
 .cell .top{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
@@ -62,7 +63,10 @@ main{padding:16px 24px 24px}
 .cell .rank{font-size:11px;color:var(--ink3);margin-right:6px;font-weight:500}
 .ex{font-weight:700;font-size:15px;font-variant-numeric:tabular-nums;white-space:nowrap}
 .up{color:var(--up)}.dn{color:var(--dn)}
-.cell .sub{font-size:12px;color:var(--ink2);margin:2px 0 6px;font-variant-numeric:tabular-nums}
+.cell .sub{font-size:12px;color:var(--ink2);margin:2px 0 6px;font-variant-numeric:tabular-nums;display:flex;gap:4px;white-space:nowrap;min-width:0}
+.cell .sub .bn{overflow:hidden;text-overflow:ellipsis;min-width:0}
+.cell .sub .nb{flex-shrink:0}
+.cell .legend{white-space:nowrap;overflow:hidden}
 .legend{display:flex;gap:12px;font-size:11px;color:var(--ink2);margin-bottom:2px}
 .sw{display:inline-block;width:14px;height:0;border-top:2px solid var(--basket);vertical-align:middle;margin-right:4px}
 .sw.b{border-top:2px solid var(--bench)}
@@ -414,9 +418,9 @@ function renderGrid(){
   g.innerHTML=items.map(({b,r},i)=>`
     <div class="cell" data-id="${esc(b.id)}">
       <div class="top"><div class="name"><span class="rank">${i+1}</span>${esc(b.name)}</div><div class="ex ${cls(r.ret)}">${fmtP(r.ret)}</div></div>
-      <div class="sub">vs ${esc(nameOf(b.bench))} <span class="${cls(r.bret)}">${fmtP(r.bret)}</span> · 초과 <span class="${cls(r.excess)}">${fmtPP(r.excess)}</span></div>
+      <div class="sub"><span class="bn">${esc(nameOf(b.bench))}</span><span class="nb ${cls(r.bret)}">${fmtP(r.bret)}</span><span class="nb">/ 초과</span><span class="nb ${cls(r.excess)}">${fmtPP(r.excess)}</span></div>
       <div class="legend"><span><span class="sw"></span>내 합성지수</span><span><span class="sw b"></span>${esc(nameOf(b.bench))}</span></div>
-      <div style="position:relative;height:180px"><canvas></canvas></div>
+      <div class="chart"><canvas></canvas></div>
       <div class="foot"><span>${b.holds.length}종목</span>
         <span class="acts">
           <button class="ghost" data-act="share">공유</button>
