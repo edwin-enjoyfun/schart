@@ -160,7 +160,7 @@ th{font-weight:500;color:var(--ink2);font-size:12px}
 <div class="overlay" id="setOv">
   <div class="dialog" role="dialog" aria-labelledby="setTitle" style="max-width:420px">
     <h2 id="setTitle">화면 설정</h2>
-    <div class="meta">한 페이지에 보여 줄 차트 수를 정합니다. 칸 크기는 일정하게 유지되고, 화면 폭이 모자라면 한 줄 칸 수가 자동으로 줄어듭니다.</div>
+    <div class="meta">한 페이지에 보여 줄 차트 수를 정합니다. 칸 크기는 일정하고, 가로 칸 수는 지금 화면에 들어가는 만큼까지만 고를 수 있습니다.</div>
     <div class="setrow"><label for="sCols" style="margin:0">가로 (칸 수)</label><select id="sCols"></select></div>
     <div class="setrow"><label for="sRows" style="margin:0">세로 (줄 수)</label><select id="sRows"></select></div>
     <div class="meta" id="sInfo"></div>
@@ -685,12 +685,14 @@ function checkShared(){
 
 $('sortSel').onchange=e=>{sortMode=e.target.value;tblSort=null;page=0;renderGrid()};
 /* ---------- 화면 설정 ---------- */
-$('sCols').innerHTML=Array.from({length:12},(_,i)=>`<option value="${i+1}">${i+1}칸</option>`).join('');
 $('sRows').innerHTML=Array.from({length:6},(_,i)=>`<option value="${i+1}">${i+1}줄</option>`).join('');
-const sInfo=()=>{const g=$('grid'),cw=parseFloat(g.style.getPropertyValue('--cw'))||300,mx=Math.max(1,Math.floor(((g.clientWidth||innerWidth-48)+10)/(cw+10)));
-  const c=Math.min(+$('sCols').value,mx);$('sInfo').textContent=`한 페이지 ${c*$('sRows').value}개 · 전체 ${baskets.length}개 · 지금 화면에서는 가로 최대 ${mx}칸`};
+// 지금 화면에 들어가는 최대 가로 칸 수 (칸 폭 고정이라 화면 폭으로 정해짐)
+const maxCols=()=>{const g=$('grid'),cw=Math.round(Math.min(330,Math.max(260,innerWidth*0.118)));return Math.max(1,Math.floor(((g.clientWidth||innerWidth-48)+10)/(cw+10)))};
+const sInfo=()=>{$('sInfo').textContent=`한 페이지 ${$('sCols').value*$('sRows').value}개 · 전체 ${baskets.length}개`};
 $('sCols').onchange=$('sRows').onchange=sInfo;
-$('btnSet').onclick=()=>{$('sCols').value=LAYOUT.cols;$('sRows').value=LAYOUT.rows;sInfo();$('setOv').classList.add('show')};
+$('btnSet').onclick=()=>{const mx=maxCols();
+  $('sCols').innerHTML=Array.from({length:mx},(_,i)=>`<option value="${i+1}">${i+1}칸</option>`).join('');
+  $('sCols').value=Math.min(LAYOUT.cols,mx);$('sRows').value=LAYOUT.rows;sInfo();$('setOv').classList.add('show')};
 $('sCancel').onclick=()=>$('setOv').classList.remove('show');
 $('sSave').onclick=()=>{LAYOUT={cols:+$('sCols').value,rows:+$('sRows').value};try{localStorage.setItem('synthchart.layout',JSON.stringify(LAYOUT))}catch(e){}
   page=0;$('setOv').classList.remove('show');renderGrid()};
