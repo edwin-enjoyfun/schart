@@ -338,7 +338,9 @@ const isBenchKind=c=>DB.series[c]&&DB.series[c].kind!=='stock';
    I_t = I_{t-1} × (1 + Σ w_i · r_i,t),   기준일 = 100
    초과수익(%p) = 바스켓 누적수익률 − 벤치마크 누적수익률
    ========================================================= */
-const PERIODS=[['1W','1주'],['1M','1개월'],['3M','3개월'],['6M','6개월'],['1Y','1년'],['YTD','YTD']];
+const PERIODS=[['1W','1주'],['1M','1개월'],['3M','3개월'],['6M','6개월'],['1Y','1년'],['YTD','YTD'],['ALL','누적']];
+// 누적: 바스켓 설정일(since) 종가 = 100 부터. 설정일이 없거나 데이터보다 이르면 데이터 첫날부터
+function sinceIndex(b){const ds=DB.dates;if(!b.since||b.since<=ds[0])return 0;let idx=0;for(let i=0;i<ds.length;i++){if(ds[i]<=b.since)idx=i;else break}return idx}
 function baseIndex(period){
   const ds=DB.dates,last=new Date(ds[ds.length-1]+'T00:00:00Z');let target=new Date(last);
   switch(period){
@@ -354,7 +356,7 @@ function baseIndex(period){
   return idx;
 }
 function compute(b,period){
-  const s=baseIndex(period),e=DB.dates.length-1;
+  const s=period==='ALL'?sinceIndex(b):baseIndex(period),e=DB.dates.length-1;
   const tot=b.holds.reduce((a,h)=>a+h[1],0)||1;
   const hs=b.holds.filter(h=>DB.series[h[0]]).map(h=>({code:h[0],w:h[1]/tot,p:DB.series[h[0]].close}));
   const bp=DB.series[BENCH]?DB.series[BENCH].close:null;
@@ -403,7 +405,7 @@ function loadBaskets(){
 }
 function saveBaskets(){try{localStorage.setItem(LS,JSON.stringify(baskets))}catch(e){}}
 function encodeShare(b){
-  const json=JSON.stringify({n:b.name,h:b.holds});
+  const json=JSON.stringify({n:b.name,h:b.holds,s:b.since});
   return btoa(unescape(encodeURIComponent(json))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
 }
 function decodeShare(s){
@@ -411,7 +413,7 @@ function decodeShare(s){
     s=s.replace(/-/g,'+').replace(/_/g,'/');while(s.length%4)s+='=';
     const o=JSON.parse(decodeURIComponent(escape(atob(s))));
     if(!o||!o.n||!o.b||!Array.isArray(o.h))return null;
-    return {id:'s'+Date.now(),name:String(o.n).slice(0,30),holds:o.h.filter(h=>Array.isArray(h)&&h.length===2).map(h=>[String(h[0]),Number(h[1])||0])};
+    return {id:'s'+Date.now(),name:String(o.n).slice(0,30),since:/^\d{4}-\d{2}-\d{2}$/.test(o.s||'')?o.s:undefined,holds:o.h.filter(h=>Array.isArray(h)&&h.length===2).map(h=>[String(h[0]),Number(h[1])||0])};
   }catch(e){return null}
 }
 function shareUrl(b){return location.origin+location.pathname+'#b='+encodeShare(b)}
@@ -470,11 +472,10 @@ function renderGrid(){
   const g=$('grid');
   $('viewSeg').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x.dataset.v===view));
   g.style.display=view==='table'?'none':'';$('pager').style.display=view==='table'?'none':'';$('tbl').style.display=view==='table'?'':'none';
-  if(items.length)$('baseInfo').textContent=`기준일 ${items[0].r.baseDate} = 100 → ${items[0].r.endDate}`;
+  if(items.length)$('baseInfo').textContent=period==='ALL'?`누적: 바스켓별 설정일 = 100 → ${items[0].r.endDate}`:`기준일 ${items[0].r.baseDate} = 100 → ${items[0].r.endDate}`;
   if(view==='table'&&items.length){renderTable(items);return}
   if(!items.length){$('pager').innerHTML='';g.style.gridTemplateColumns='';g.innerHTML='<div class="empty">아직 바스켓이 없습니다. 오른쪽 위 <b>+ 바스켓 만들기</b>로 시작하세요.</div>';$('baseInfo').textContent='';return}
   const r0=items[0].r;
-  $('baseInfo').textContent=`기준일 ${r0.baseDate} = 100 → ${r0.endDate}`;
   // 페이지 나누기: 화면이 좁으면 칸 수를 자동으로 줄임(칸 최소 170px)
   const gw=g.parentElement.clientWidth-48;
   const cols=Math.max(1,Math.min(LAYOUT.cols,Math.floor((gw+10)/180)));
@@ -486,7 +487,7 @@ function renderGrid(){
     <div class="cell" data-id="${esc(b.id)}">
       <div class="top"><div class="name"><span class="rank">${i+1}</span>${esc(b.name)}</div><div class="ex ${cls(r.ret)}">${fmtP(r.ret)}</div></div>
       <div class="chart"><canvas></canvas></div>
-      <div class="foot"><span>${b.holds.length}종목</span><button class="ghost gear" data-act="edit" title="편집·공유·삭제" aria-label="편집">⚙</button></div>
+      <div class="foot"><span>${b.holds.length}종목${period==='ALL'?` · 설정 ${r.baseDate}`:''}</span><button class="ghost gear" data-act="edit" title="편집·공유·삭제" aria-label="편집">⚙</button></div>
     </div>`}).join('');
   // 세로 줄 수가 화면 높이에 들어가도록 차트 높이 계산
   const pg=$('pager');
@@ -539,7 +540,7 @@ function renderTable(items){
       <td class="${cls(r.ret)}">${fmtP(r.ret)}</td>
       <td class="sep ex ${cls(r.excess)}"><b>${fmtPP(r.excess)}</b></td>
       <td>${b.holds.length}</td></tr>`).join('')}</tbody></table></div>
-    <div class="meta" style="margin-top:6px">벤치마크 ${esc(nameOf(BENCH))} · 기준가 = ${esc(pl)} 시작일(${esc(items[0].r.baseDate)}) = 100 · 전일대비는 KRX 종가 기준 · 열 제목을 누르면 정렬</div>`;
+    <div class="meta" style="margin-top:6px">벤치마크 ${esc(nameOf(BENCH))} · 기준가 = ${period==='ALL'?'바스켓별 설정일':esc(pl)+' 시작일('+esc(items[0].r.baseDate)+')'} = 100 · 전일대비는 KRX 종가 기준 · 열 제목을 누르면 정렬</div>`;
   $('tbl').querySelectorAll('th[data-k]').forEach(h=>h.onclick=()=>{
     const k=h.dataset.k;const textCol=k==='name';
     tblSort=tblSort&&tblSort.k===k?{k,dir:-tblSort.dir}:{k,dir:textCol?1:-1};renderGrid()});
@@ -667,7 +668,7 @@ $('fSave').onclick=()=>{
   const codes=holds.map(h=>h[0]);if(new Set(codes).size!==codes.length)return err('같은 종목이 두 번 들어갔습니다.');
   if(holds.some(h=>h[1]<=0))return err('비중은 0보다 커야 합니다.');
   const s=holds.reduce((a,h)=>a+h[1],0);if(Math.abs(s-100)>=0.05)return err(`비중 합계가 ${Math.round(s*10)/10}%입니다. 100%로 맞춰주세요.`);
-  const nb={id:editing?editing.id:'u'+Date.now(),name,holds};
+  const nb={id:editing?editing.id:'u'+Date.now(),name,holds,since:editing?editing.since:DB.dates[DB.dates.length-1]};
   if(editing)baskets=baskets.map(x=>x.id===editing.id?nb:x);else baskets.push(nb);
   saveBaskets();$('editOv').classList.remove('show');renderGrid();toast('저장했습니다');
 };
