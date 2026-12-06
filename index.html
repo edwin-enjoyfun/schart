@@ -112,6 +112,7 @@ main{padding:16px 24px 24px}
 .dhead{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
 table{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}
 th,td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:right}
+#detTable td:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 th:first-child,td:first-child{text-align:left}
 th{font-weight:500;color:var(--ink2);font-size:12px}
 .kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 0}
@@ -211,8 +212,11 @@ th{font-weight:500;color:var(--ink2);font-size:12px}
     <div class="kpis" id="detKpis"></div>
     <div class="legend"><span><span class="sw"></span>내 합성지수</span><span id="detBenchLg"><span class="sw b"></span>벤치마크</span><span><span class="sw o"></span>강세 구간</span><span><span class="sw u"></span>약세 구간</span></div>
     <div style="position:relative;height:320px"><canvas id="detMain"></canvas></div>
-    <h3 style="font-size:14px;margin:18px 0 6px">구성 종목별 기여도</h3>
-    <table id="detTable"></table>
+    <div style="display:flex;align-items:center;gap:8px;margin:18px 0 6px">
+      <h3 style="font-size:14px;margin:0">구성 종목별 기여도</h3>
+      <button class="ghost" id="detEdit" title="구성 종목·비중 수정" style="padding:2px 8px">⚙ 종목 수정</button>
+    </div>
+    <table id="detTable" style="table-layout:fixed;width:auto"><colgroup><col style="width:220px"><col style="width:80px"><col style="width:110px"><col style="width:100px"></colgroup><tbody></tbody></table>
     <div class="meta" style="margin-top:6px">기여도 = 해당 종목이 바스켓 누적수익률에 기여한 %p (매일 리밸런싱 기준, 합계 = 바스켓 수익률)</div>
   </div>
 </div>
@@ -647,9 +651,11 @@ function openDetail(b){
     <div class="kpi"><div class="l">${esc(nameOf(BENCH))}</div><div class="v ${cls(r.bret)}">${fmtP(r.bret)}</div></div>
     <div class="kpi"><div class="l">초과수익</div><div class="v ${cls(r.excess)}">${fmtPP(r.excess)}</div></div>`;
   const rows=[...r.rows].sort((a,z)=>z.c-a.c);
-  $('detTable').innerHTML='<tr><th>종목</th><th>비중</th><th>종목 수익률</th><th>기여도</th></tr>'+
+  $('detTable').tBodies[0].innerHTML='<tr><th>종목</th><th>비중</th><th>종목 수익률</th><th>기여도</th></tr>'+
     rows.map(x=>`<tr><td>${esc(nameOf(x.code))} <span class="meta">${esc(x.code)}</span></td><td>${x.w.toFixed(1)}%</td><td class="${cls(x.ret)}">${fmtP(x.ret)}</td><td class="${cls(x.c)}">${fmtPP(x.c)}</td></tr>`).join('')+
     `<tr><td><b>합계</b></td><td>100.0%</td><td></td><td class="${cls(r.ret)}"><b>${fmtPP(r.ret)}</b></td></tr>`;
+  const own=baskets.find(x=>x.id===b.id);$('detEdit').style.display=own?'':'none'; // 공유 미리보기 바스켓은 수정 버튼 숨김
+  $('detEdit').onclick=()=>{$('detOv').classList.remove('show');openEditor(own)};
   $('detOv').classList.add('show');
   detCharts.push(priceChart($('detMain'),r,false));
 }
