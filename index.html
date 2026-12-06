@@ -238,8 +238,23 @@ const DEFAULT_BASKETS = [
   {id:'d3',name:'현대차그룹 3종',bench:'091180',holds:[['005380',40],['000270',40],['012330',20]]},
   {id:'d4',name:'금융지주 3종',bench:'091170',holds:[['105560',40],['055550',30],['086790',30]]},
   {id:'d5',name:'바이오 대형 2종',bench:'244580',holds:[['207940',50],['068270',50]]},
-  {id:'d6',name:'대형주 섞어보기',bench:'KS200',holds:[['005930',30],['000660',20],['005380',15],['105560',15],['035420',10],['207940',10]]}
+  {id:'d6',name:'대형주 섞어보기',bench:'KS200',holds:[['005930',30],['000660',20],['005380',15],['105560',15],['035420',10],['207940',10]]},
+  {id:'d7',name:'반도체 대형 2종',holds:[['005930',50],['000660',50]]},
+  {id:'d8',name:'반도체 소부장 3종',holds:[['042700',34],['058470',33],['000990',33]]},
+  {id:'d9',name:'2차전지 셀 2종',holds:[['373220',50],['006400',50]]},
+  {id:'d10',name:'2차전지 소재 2종',holds:[['247540',50],['003670',50]]},
+  {id:'d11',name:'현대차·기아',holds:[['005380',50],['000270',50]]},
+  {id:'d12',name:'은행 대형 2종',holds:[['105560',50],['055550',50]]},
+  {id:'d13',name:'인터넷 플랫폼 2종',holds:[['035420',50],['035720',50]]},
+  {id:'d14',name:'삼성 계열 3종',holds:[['005930',40],['006400',30],['207940',30]]},
+  {id:'d15',name:'시총 상위 5종',holds:[['005930',40],['000660',25],['373220',15],['207940',10],['005380',10]]},
+  {id:'d16',name:'수출 대표주 5종',holds:[['005930',30],['000660',20],['005380',20],['000270',15],['012330',15]]},
+  {id:'d17',name:'성장주 바구니',holds:[['247540',25],['042700',25],['035720',25],['068270',25]]},
+  {id:'d18',name:'가치주 바구니',holds:[['105560',25],['055550',25],['086790',20],['000270',15],['012330',15]]},
+  {id:'d19',name:'반도체+자동차',holds:[['005930',25],['000660',25],['005380',25],['000270',25]]},
+  {id:'d20',name:'헬스케어+플랫폼',holds:[['207940',25],['068270',25],['035420',25],['035720',25]]}
 ];
+const SEED_VER=2; // 기본 바스켓 묶음 버전. 올리면 이미 저장된 목록에 새 기본 바스켓이 한 번 추가됨
 
 function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
 function makeSampleData(){
@@ -347,7 +362,15 @@ let view=(()=>{try{return localStorage.getItem('synthchart.view')==='table'?'tab
 let BENCH=(()=>{try{return localStorage.getItem('synthchart.bench')||'KS11'}catch(e){return 'KS11'}})(); // 모든 바스켓에 공통으로 쓰는 벤치마크(툴바에서 선택)
 let tblSort=null; // 표에서 열 제목을 눌러 정한 정렬 {k,dir}. null이면 상단 정렬 선택을 따름
 function loadBaskets(){
-  try{const v=JSON.parse(localStorage.getItem(LS));if(Array.isArray(v)&&v.length)return v}catch(e){}
+  try{const v=JSON.parse(localStorage.getItem(LS));if(Array.isArray(v)&&v.length){
+    // 예전에 저장된 목록이 있으면 새로 생긴 기본 바스켓만 한 번 덧붙임(사용자가 만든·지운 것은 그대로)
+    if(+localStorage.getItem('synthchart.seed')<SEED_VER){
+      const have=new Set(v.map(b=>b.id));
+      DEFAULT_BASKETS.filter(b=>!have.has(b.id)&&+b.id.slice(1)>6).forEach(b=>v.push(JSON.parse(JSON.stringify(b))));
+      localStorage.setItem('synthchart.seed',SEED_VER);localStorage.setItem(LS,JSON.stringify(v));
+    }
+    return v}}catch(e){}
+  try{localStorage.setItem('synthchart.seed',SEED_VER)}catch(e){}
   return JSON.parse(JSON.stringify(DEFAULT_BASKETS));
 }
 function saveBaskets(){try{localStorage.setItem(LS,JSON.stringify(baskets))}catch(e){}}
