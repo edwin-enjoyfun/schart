@@ -56,24 +56,24 @@ main{padding:16px 24px 24px}
 .rtbl th:nth-child(2),.rtbl th[data-k=bench]{text-align:left}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(max(340px,calc((100% - 48px)/4)),1fr));gap:16px}
 .cell .chart{position:relative;aspect-ratio:2.1/1;min-height:160px}
-.cell{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px 8px;cursor:pointer;transition:border-color .15s}
+.cell{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px 10px;cursor:pointer;transition:border-color .15s}
 .cell:hover{border-color:var(--line2)}
 .cell .top{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
-.cell .name{font-weight:600;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.cell .rank{font-size:11px;color:var(--ink3);margin-right:6px;font-weight:500}
-.ex{font-weight:700;font-size:15px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.cell .name{font-weight:600;font-size:clamp(16px,.9vw,19px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cell .rank{font-size:clamp(13px,.7vw,15px);color:var(--ink3);margin-right:6px;font-weight:500}
+.ex{font-weight:700;font-size:clamp(18px,1vw,22px);font-variant-numeric:tabular-nums;white-space:nowrap}
 .up{color:var(--up)}.dn{color:var(--dn)}
-.cell .sub{font-size:12px;color:var(--ink2);margin:2px 0 6px;font-variant-numeric:tabular-nums;display:flex;gap:4px;white-space:nowrap;min-width:0}
+.cell .sub{font-size:clamp(14px,.75vw,16px);color:var(--ink2);margin:2px 0 6px;font-variant-numeric:tabular-nums;display:flex;gap:4px;white-space:nowrap;min-width:0}
 .cell .sub .bn{overflow:hidden;text-overflow:ellipsis;min-width:0}
 .cell .sub .nb{flex-shrink:0}
-.cell .legend{white-space:nowrap;overflow:hidden}
+.cell .legend{white-space:nowrap;overflow:hidden;font-size:clamp(13px,.7vw,15px)}
 .legend{display:flex;gap:12px;font-size:11px;color:var(--ink2);margin-bottom:2px}
 .sw{display:inline-block;width:14px;height:0;border-top:2px solid var(--basket);vertical-align:middle;margin-right:4px}
 .sw.b{border-top:2px solid var(--bench)}
 .sw.o{width:12px;height:10px;border:0;background:var(--out-bg);border-radius:2px}
 .sw.u{width:12px;height:10px;border:0;background:var(--under-bg);border-radius:2px}
 .plabel{font-size:11px;color:var(--ink3);margin-top:4px}
-.cell .foot{display:flex;justify-content:space-between;align-items:center;margin-top:4px;font-size:12px;color:var(--ink3)}
+.cell .foot{display:flex;justify-content:space-between;align-items:center;margin-top:4px;font-size:clamp(13px,.7vw,15px);color:var(--ink3)}
 .cell .foot .acts{display:flex;gap:2px}
 .empty{padding:40px;text-align:center;color:var(--ink2);border:1px dashed var(--line2);border-radius:12px}
 .banner{margin:12px 24px 0;padding:10px 14px;border-radius:10px;border:1px solid var(--accent);display:flex;gap:12px;align-items:center;flex-wrap:wrap}
@@ -370,8 +370,8 @@ let charts=[];
 function toast(msg){const t=$('toast');t.textContent=msg;t.classList.add('show');clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove('show'),1800)}
 
 function axisOpts(small){
-  return {x:{display:!small,ticks:{color:css('--ink3'),maxTicksLimit:6,font:{size:10}},grid:{display:false},border:{color:css('--line2')}},
-          y:{position:'right',ticks:{color:css('--ink3'),maxTicksLimit:small?3:5,font:{size:10}},grid:{color:css('--line')},border:{display:false}}};
+  return {x:{display:!small,ticks:{color:css('--ink3'),maxTicksLimit:6,font:{size:small?12:12}},grid:{display:false},border:{color:css('--line2')}},
+          y:{position:'right',ticks:{color:css('--ink2'),maxTicksLimit:small?3:5,font:{size:small?12:12}},grid:{color:css('--line')},border:{display:false}}};
 }
 /* 강세/약세 배경 띠: 차트 영역 위~아래 전체 높이를 칠함
    강세(내 지수 > 벤치마크, 누적 초과수익 > 0) = 옅은 빨강 / 약세(<0) = 옅은 파랑 */
