@@ -37,6 +37,22 @@ header h1{font-size:18px;margin:0;font-weight:600}
 .seg button.on{background:var(--ink);color:var(--bg)}
 .meta{font-size:12px;color:var(--ink3)}
 main{padding:16px 24px 24px}
+.tblwrap{background:var(--card);border:1px solid var(--line);border-radius:12px;overflow-x:auto}
+.rtbl{font-size:13px;min-width:860px}
+.rtbl th{padding:10px 10px;white-space:nowrap;cursor:pointer;user-select:none;border-bottom:1px solid var(--line2)}
+.rtbl th:hover{color:var(--ink)}
+.rtbl th.nosort{cursor:default}
+.rtbl th .ar{font-size:10px;margin-left:3px;color:var(--ink)}
+.rtbl td{padding:11px 10px;white-space:nowrap}
+.rtbl td.rk{color:var(--ink3);width:36px;text-align:center}
+.rtbl th.rk{text-align:center}
+.rtbl td.nm{text-align:left;font-weight:600}
+.rtbl td.nm .meta{font-weight:400;margin-left:6px}
+.rtbl td.sep,.rtbl th.sep{border-left:1px solid var(--line)}
+.rtbl tbody tr{cursor:pointer}
+.rtbl tbody tr:hover td{background:var(--bg)}
+.rtbl td.ex{font-size:14px}
+.rtbl th:nth-child(2),.rtbl th[data-k=bench]{text-align:left}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px}
 .cell{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px 8px;cursor:pointer;transition:border-color .15s}
 .cell:hover{border-color:var(--line2)}
@@ -105,6 +121,7 @@ th{font-weight:500;color:var(--ink2);font-size:12px}
     <option value="asc">초과수익 낮은 순</option>
     <option value="name">이름 순</option>
   </select>
+  <div class="seg" id="viewSeg" aria-label="보기 방식"><button data-v="chart">📈 차트</button><button data-v="table">📋 표</button></div>
   <span class="spacer"></span>
   <span class="meta" id="baseInfo"></span>
 </div>
@@ -113,6 +130,7 @@ th{font-weight:500;color:var(--ink2);font-size:12px}
 
 <main>
   <div class="grid" id="grid"></div>
+  <div id="tbl"></div>
 </main>
 
 
@@ -300,7 +318,9 @@ function compute(b,period){
     labels.push(DB.dates[t]);idx.push(I*100);ben.push(B*100);ex.push((I-B)*100);
   }
   const stockRet=hs.map(h=>(h.p[e]/h.p[s]-1)*100);
+  const n=idx.length,pi=n>1?idx[n-2]:idx[n-1],pb=n>1?ben[n-2]:ben[n-1];
   return {labels,idx,ben,ex,
+    level:idx[n-1],dchg:idx[n-1]-pi,dpct:(idx[n-1]/pi-1)*100,bdpct:(ben[n-1]/pb-1)*100,
     ret:(I-1)*100,bret:(ben[ben.length-1]-100),excess:ex[ex.length-1],
     rows:hs.map((h,k)=>({code:h.code,w:h.w*100,ret:stockRet[k],c:contrib[k]*100})),
     baseDate:DB.dates[s],endDate:DB.dates[e]};
@@ -311,6 +331,8 @@ function compute(b,period){
    ========================================================= */
 const LS='synthchart.baskets.v1';
 let baskets=[],period='3M',sortMode='desc';
+let view=(()=>{try{return localStorage.getItem('synthchart.view')==='table'?'table':'chart'}catch(e){return 'chart'}})();
+let tblSort=null; // 표에서 열 제목을 눌러 정한 정렬 {k,dir}. null이면 상단 정렬 선택을 따름
 function loadBaskets(){
   try{const v=JSON.parse(localStorage.getItem(LS));if(Array.isArray(v)&&v.length)return v}catch(e){}
   return JSON.parse(JSON.stringify(DEFAULT_BASKETS));
@@ -382,6 +404,9 @@ function renderGrid(){
   else if(sortMode==='asc')items.sort((a,z)=>a.r.excess-z.r.excess);
   else items.sort((a,z)=>a.b.name.localeCompare(z.b.name,'ko'));
   const g=$('grid');
+  $('viewSeg').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x.dataset.v===view));
+  g.style.display=view==='table'?'none':'';$('tbl').style.display=view==='table'?'':'none';
+  if(view==='table'&&items.length){renderTable(items);return}
   if(!items.length){g.innerHTML='<div class="empty">아직 바스켓이 없습니다. 오른쪽 위 <b>+ 바스켓 만들기</b>로 시작하세요.</div>';$('baseInfo').textContent='';return}
   const r0=items[0].r;
   $('baseInfo').textContent=`기준일 ${r0.baseDate} = 100 → ${r0.endDate}`;
@@ -415,6 +440,45 @@ function renderGrid(){
       openDetail(b);
     };
   });
+}
+
+/* ---------- 표 보기 ----------
+   기준가 = 선택 기간 시작일 = 100 으로 맞춘 합성지수 값 (차트와 같은 기준)
+   전일대비 = 직전 거래일 KRX 종가 대비 */
+const TCOLS=[
+  {k:'name',l:'바스켓',v:x=>x.b.name},
+  {k:'level',l:'기준가',v:x=>x.r.level},
+  {k:'dpct',l:'전일대비',v:x=>x.r.dpct},
+  {k:'ret',l:'기간수익률',v:x=>x.r.ret},
+  {k:'bench',l:'벤치마크',v:x=>nameOf(x.b.bench),sep:1},
+  {k:'bdpct',l:'전일대비',v:x=>x.r.bdpct},
+  {k:'bret',l:'기간수익률',v:x=>x.r.bret},
+  {k:'excess',l:'초과수익',v:x=>x.r.excess,sep:1},
+  {k:'n',l:'종목수',v:x=>x.b.holds.length}];
+const arrow=v=>v>0?'▲':v<0?'▼':'';
+function renderTable(items){
+  if(tblSort){const c=TCOLS.find(c=>c.k===tblSort.k);
+    items.sort((a,z)=>{const x=c.v(a),y=c.v(z);return (typeof x==='string'?x.localeCompare(y,'ko'):x-y)*tblSort.dir})}
+  const pl=PERIODS.find(p=>p[0]===period)[1];
+  const th=c=>`<th data-k="${c.k}" class="${c.sep?'sep':''}">${c.l}${tblSort&&tblSort.k===c.k?`<span class="ar">${tblSort.dir>0?'▲':'▼'}</span>`:''}</th>`;
+  $('tbl').innerHTML=`<div class="tblwrap"><table class="rtbl">
+    <thead><tr><th class="rk nosort">#</th>${TCOLS.map(th).join('')}</tr></thead>
+    <tbody>${items.map(({b,r},i)=>`<tr data-i="${i}">
+      <td class="rk">${i+1}</td>
+      <td class="nm">${esc(b.name)}</td>
+      <td>${r.level.toFixed(2)}</td>
+      <td class="${cls(r.dpct)}">${arrow(r.dchg)}${Math.abs(r.dchg).toFixed(2)} (${fmtP(r.dpct)})</td>
+      <td class="${cls(r.ret)}">${fmtP(r.ret)}</td>
+      <td class="sep" style="text-align:left">${esc(nameOf(b.bench))}</td>
+      <td class="${cls(r.bdpct)}">${fmtP(r.bdpct)}</td>
+      <td class="${cls(r.bret)}">${fmtP(r.bret)}</td>
+      <td class="sep ex ${cls(r.excess)}"><b>${fmtPP(r.excess)}</b></td>
+      <td>${b.holds.length}</td></tr>`).join('')}</tbody></table></div>
+    <div class="meta" style="margin-top:6px">기준가 = ${esc(pl)} 시작일(${esc(items[0].r.baseDate)}) = 100 · 전일대비는 KRX 종가 기준 · 열 제목을 누르면 정렬</div>`;
+  $('tbl').querySelectorAll('th[data-k]').forEach(h=>h.onclick=()=>{
+    const k=h.dataset.k;const textCol=k==='name'||k==='bench';
+    tblSort=tblSort&&tblSort.k===k?{k,dir:-tblSort.dir}:{k,dir:textCol?1:-1};renderGrid()});
+  $('tbl').querySelectorAll('tbody tr').forEach(tr=>tr.onclick=()=>openDetail(items[+tr.dataset.i].b));
 }
 
 async function copyShare(b){
@@ -553,7 +617,8 @@ function checkShared(){
   $('sbX').onclick=clear;
 }
 
-$('sortSel').onchange=e=>{sortMode=e.target.value;renderGrid()};
+$('sortSel').onchange=e=>{sortMode=e.target.value;tblSort=null;renderGrid()};
+$('viewSeg').querySelectorAll('button').forEach(x=>x.onclick=()=>{view=x.dataset.v;try{localStorage.setItem('synthchart.view',view)}catch(e){}renderGrid()});
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>renderGrid());
 
 (async function init(){
