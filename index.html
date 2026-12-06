@@ -9,12 +9,12 @@
 :root{
   --bg:#f6f6f3;--card:#fff;--ink:#141413;--ink2:#5f5e5a;--ink3:#8a8984;--line:#e4e3dd;--line2:#cfcec7;
   --up:#d93b3b;--up-bg:rgba(217,59,59,.14);--dn:#2a6fd6;--dn-bg:rgba(42,111,214,.14);
-  --basket:#e0a000;--bench:#3a3a37;--out-bg:rgba(217,59,59,.13);--accent:#2a6fd6;--warn-bg:#fbf4e4;--warn:#7a5a12;
+  --basket:#e0a000;--bench:#3a3a37;--out-bg:rgba(217,59,59,.12);--under-bg:rgba(42,111,214,.10);--accent:#2a6fd6;--warn-bg:#fbf4e4;--warn:#7a5a12;
 }
 @media (prefers-color-scheme:dark){:root{
   --bg:#151514;--card:#1e1e1d;--ink:#efeee9;--ink2:#bdbcb4;--ink3:#86857f;--line:#2e2e2c;--line2:#454541;
   --up:#ef6a6a;--up-bg:rgba(239,106,106,.18);--dn:#5d97ef;--dn-bg:rgba(93,151,239,.18);
-  --basket:#ffc233;--bench:#f2f1ec;--out-bg:rgba(239,106,106,.20);--accent:#5d97ef;--warn-bg:#2b2516;--warn:#e0c27a;
+  --basket:#ffc233;--bench:#f2f1ec;--out-bg:rgba(239,106,106,.16);--under-bg:rgba(93,151,239,.13);--accent:#5d97ef;--warn-bg:#2b2516;--warn:#e0c27a;
 }}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 -apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif}
@@ -50,6 +50,7 @@ main{padding:16px 24px 24px}
 .sw{display:inline-block;width:14px;height:0;border-top:2px solid var(--basket);vertical-align:middle;margin-right:4px}
 .sw.b{border-top:2px solid var(--bench)}
 .sw.o{width:12px;height:10px;border:0;background:var(--out-bg);border-radius:2px}
+.sw.u{width:12px;height:10px;border:0;background:var(--under-bg);border-radius:2px}
 .plabel{font-size:11px;color:var(--ink3);margin-top:4px}
 .cell .foot{display:flex;justify-content:space-between;align-items:center;margin-top:4px;font-size:12px;color:var(--ink3)}
 .cell .foot .acts{display:flex;gap:2px}
@@ -152,7 +153,7 @@ th{font-weight:500;color:var(--ink2);font-size:12px}
       <button class="ghost" id="detClose" aria-label="닫기">✕</button>
     </div>
     <div class="kpis" id="detKpis"></div>
-    <div class="legend"><span><span class="sw"></span>내 합성지수</span><span id="detBenchLg"><span class="sw b"></span>벤치마크</span><span><span class="sw o"></span>아웃퍼폼 구간</span></div>
+    <div class="legend"><span><span class="sw"></span>내 합성지수</span><span id="detBenchLg"><span class="sw b"></span>벤치마크</span><span><span class="sw o"></span>강세 구간</span><span><span class="sw u"></span>약세 구간</span></div>
     <div style="position:relative;height:320px"><canvas id="detMain"></canvas></div>
     <h3 style="font-size:14px;margin:18px 0 6px">구성 종목별 기여도</h3>
     <table id="detTable"></table>
@@ -345,11 +346,25 @@ function axisOpts(small){
   return {x:{display:!small,ticks:{color:css('--ink3'),maxTicksLimit:6,font:{size:10}},grid:{display:false},border:{color:css('--line2')}},
           y:{position:'right',ticks:{color:css('--ink3'),maxTicksLimit:small?3:5,font:{size:10}},grid:{color:css('--line')},border:{display:false}}};
 }
+/* 강세/약세 배경 띠: 차트 영역 위~아래 전체 높이를 칠함
+   강세(내 지수 > 벤치마크, 누적 초과수익 > 0) = 옅은 빨강 / 약세(<0) = 옅은 파랑 */
+const regimeBands={id:'regimeBands',beforeDatasetsDraw(ch){
+  const a=ch.chartArea,x=ch.scales.x,d=ch.data.datasets;if(!a||d.length<2)return;
+  const I=d[0].data,B=d[1].data,n=I.length,up=css('--out-bg'),dn=css('--under-bg'),c=ch.ctx;
+  const px=i=>x.getPixelForValue(i);
+  c.save();c.beginPath();c.rect(a.left,a.top,a.right-a.left,a.bottom-a.top);c.clip();
+  const sg=i=>{const e=I[i]-B[i];return Math.abs(e)<1e-9?0:(e>0?1:-1)};
+  const edge=i=>i<=0?a.left:i>=n?a.right:Math.round((px(i-1)+px(i))/2);
+  for(let i=0;i<n;){ // 같은 방향이 이어지는 구간을 한 덩어리로 칠함(겹침 줄무늬 방지)
+    const k=sg(i);let j=i;while(j<n&&sg(j)===k)j++;
+    if(k){const l=edge(i),r=edge(j);c.fillStyle=k>0?up:dn;c.fillRect(l,a.top,r-l,a.bottom-a.top)}
+    i=j;
+  }
+  c.restore();
+}};
 function priceChart(canvas,r,small){
-  return new Chart(canvas,{type:'line',data:{labels:r.labels,datasets:[
-    // 내 지수가 벤치마크보다 위(누적 초과수익 > 0)인 구간만 두 선 사이를 옅은 빨강으로 칠함
-    {label:'내 합성지수',data:r.idx,borderColor:css('--basket'),borderWidth:small?1.8:2.2,pointRadius:0,tension:.15,
-     fill:{target:1,above:css('--out-bg'),below:'rgba(0,0,0,0)'},order:0},
+  return new Chart(canvas,{type:'line',plugins:[regimeBands],data:{labels:r.labels,datasets:[
+    {label:'내 합성지수',data:r.idx,borderColor:css('--basket'),borderWidth:small?1.8:2.2,pointRadius:0,tension:.15,order:0},
     {label:'벤치마크',data:r.ben,borderColor:css('--bench'),borderWidth:small?1.1:1.4,pointRadius:0,tension:.15,order:1}]},
     options:{responsive:true,maintainAspectRatio:false,animation:false,interaction:{mode:'index',intersect:false},
       plugins:{legend:{display:false},tooltip:{enabled:!small,callbacks:{label:c=>c.dataset.label+' '+c.parsed.y.toFixed(2),footer:it=>it.length>1?'초과수익 '+fmtPP(it[0].parsed.y-it[1].parsed.y):''}}},scales:axisOpts(small)}});
