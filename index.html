@@ -498,7 +498,9 @@ function renderGrid(){
     const nonChart=c0.offsetHeight-c0.querySelector('.chart').offsetHeight;
     const avail=innerHeight-(g.getBoundingClientRect().top+scrollY)-(pages>1?pg.offsetHeight+12:0)-20;
     const ch=Math.floor((avail-10*(LAYOUT.rows-1))/LAYOUT.rows)-nonChart;
-    g.style.setProperty('--ch',Math.max(70,ch)+'px');
+    // 칸이 세로로 길쭉해지지 않게 차트 높이는 차트 폭의 0.65배를 넘지 않음(화면이 남으면 아래가 비어도 비율 유지)
+    const cw=c0.querySelector('.chart').clientWidth;
+    g.style.setProperty('--ch',Math.max(70,Math.min(ch,Math.round(cw*0.65)))+'px');
   }
   g.querySelectorAll('.cell').forEach((el,j)=>{
     const i=off+j;const cv=el.querySelectorAll('canvas');const r=items[i].r;
