@@ -70,7 +70,6 @@ main{padding:16px 24px 24px}
 .tbbench{display:flex;align-items:center;gap:6px}
 .tbbench .vs{font-size:13px;color:var(--ink2);font-weight:600}
 .tbbench .picker{width:230px}
-.tbbench #benchRet{font-size:13px;font-variant-numeric:tabular-nums;white-space:nowrap}
 .cell .sub .bn{overflow:hidden;text-overflow:ellipsis;min-width:0}
 .cell .sub .nb{flex-shrink:0}
 .cell .legend{white-space:nowrap;overflow:hidden;font-size:12px;gap:8px}
@@ -129,13 +128,13 @@ th{font-weight:500;color:var(--ink2);font-size:12px}
 
 <div class="toolbar">
   <div class="seg" id="periods"></div>
-  <div class="tbbench"><span class="vs">vs</span><div id="benchPick"></div><span id="benchRet"></span></div>
   <select id="sortSel" aria-label="정렬">
     <option value="desc">초과수익 높은 순</option>
     <option value="asc">초과수익 낮은 순</option>
     <option value="name">이름 순</option>
   </select>
   <div class="seg" id="viewSeg" aria-label="보기 방식"><button data-v="chart">📈 차트</button><button data-v="table">📋 표</button></div>
+  <div class="tbbench"><span class="vs">BM</span><div id="benchPick"></div></div>
   <span class="spacer"></span>
   <div class="legend glg"><span><span class="sw"></span>내 합성지수</span><span><span class="sw b"></span>벤치마크</span><span><span class="sw o"></span>강세</span><span><span class="sw u"></span>약세</span></div>
   <span class="meta" id="baseInfo"></span>
@@ -420,7 +419,6 @@ function renderGrid(){
   const g=$('grid');
   $('viewSeg').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x.dataset.v===view));
   g.style.display=view==='table'?'none':'';$('tbl').style.display=view==='table'?'':'none';
-  $('benchRet').innerHTML=items.length?`<span class="${cls(items[0].r.bret)}">${fmtP(items[0].r.bret)}</span>`:'';
   if(items.length)$('baseInfo').textContent=`기준일 ${items[0].r.baseDate} = 100 → ${items[0].r.endDate}`;
   if(view==='table'&&items.length){renderTable(items);return}
   if(!items.length){g.innerHTML='<div class="empty">아직 바스켓이 없습니다. 오른쪽 위 <b>+ 바스켓 만들기</b>로 시작하세요.</div>';$('baseInfo').textContent='';return}
