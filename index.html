@@ -56,7 +56,8 @@ main{padding:16px 24px 24px}
 .rtbl th:nth-child(2),.rtbl th[data-k=bench]{text-align:left}
 /* 격자: 한 줄 최대 10칸, 칸 최소 220px (좁은 화면에서는 자동으로 칸 수가 줄어듦) */
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(max(220px,calc((100% - 90px)/10)),1fr));gap:10px}
-.cell .chart{position:relative;height:var(--ch,150px)}
+.cell .chart{position:relative;aspect-ratio:1.6/1}
+/* 칸 크기 고정: 2534px 화면에서 8칸일 때 크기(약 300px) 기준, 화면 폭에 따라 260~330px 안에서만 변함(JS에서 --cw 설정) */
 .cell{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 10px 6px;cursor:pointer;transition:border-color .15s}
 .cell:hover{border-color:var(--line2)}
 .cell .top{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
@@ -159,7 +160,7 @@ th{font-weight:500;color:var(--ink2);font-size:12px}
 <div class="overlay" id="setOv">
   <div class="dialog" role="dialog" aria-labelledby="setTitle" style="max-width:420px">
     <h2 id="setTitle">화면 설정</h2>
-    <div class="meta">한 페이지에 보여 줄 차트 수를 정합니다. 칸 높이는 화면 높이에 맞춰 자동으로 조절됩니다.</div>
+    <div class="meta">한 페이지에 보여 줄 차트 수를 정합니다. 칸 크기는 일정하게 유지되고, 화면 폭이 모자라면 한 줄 칸 수가 자동으로 줄어듭니다.</div>
     <div class="setrow"><label for="sCols" style="margin:0">가로 (칸 수)</label><select id="sCols"></select></div>
     <div class="setrow"><label for="sRows" style="margin:0">세로 (줄 수)</label><select id="sRows"></select></div>
     <div class="meta" id="sInfo"></div>
@@ -389,7 +390,7 @@ let view=(()=>{try{return localStorage.getItem('synthchart.view')==='table'?'tab
 let BENCH=(()=>{try{return localStorage.getItem('synthchart.bench')||'KS11'}catch(e){return 'KS11'}})(); // 모든 바스켓에 공통으로 쓰는 벤치마크(툴바에서 선택)
 let tblSort=null;
 // 화면 설정: 한 페이지에 가로 COLS칸 × 세로 ROWS줄
-let LAYOUT=(()=>{try{const v=JSON.parse(localStorage.getItem('synthchart.layout'));if(v&&v.cols>0&&v.rows>0)return v}catch(e){}return {cols:10,rows:2}})();
+let LAYOUT=(()=>{try{const v=JSON.parse(localStorage.getItem('synthchart.layout'));if(v&&v.cols>0&&v.rows>0)return v}catch(e){}return {cols:8,rows:5}})();
 let page=0; // 표에서 열 제목을 눌러 정한 정렬 {k,dir}. null이면 상단 정렬 선택을 따름
 function loadBaskets(){
   try{const v=JSON.parse(localStorage.getItem(LS));if(Array.isArray(v)&&v.length){
@@ -477,12 +478,13 @@ function renderGrid(){
   if(!items.length){$('pager').innerHTML='';g.style.gridTemplateColumns='';g.innerHTML='<div class="empty">아직 바스켓이 없습니다. 오른쪽 위 <b>+ 바스켓 만들기</b>로 시작하세요.</div>';$('baseInfo').textContent='';return}
   const r0=items[0].r;
   // 페이지 나누기: 화면이 좁으면 칸 수를 자동으로 줄임(칸 최소 170px)
-  const gw=g.parentElement.clientWidth-48;
-  const cols=Math.max(1,Math.min(LAYOUT.cols,Math.floor((gw+10)/180)));
+  const gw=g.clientWidth||g.parentElement.clientWidth-48;
+  const cwPx=Math.round(Math.min(330,Math.max(260,innerWidth*0.118)));g.style.setProperty('--cw',cwPx+'px'); // 칸 폭: 2534px에서 약 300px
+  const cols=Math.max(1,Math.min(LAYOUT.cols,Math.floor((gw+10)/(cwPx+10))));
   const per=cols*LAYOUT.rows,pages=Math.max(1,Math.ceil(items.length/per));
   page=Math.min(page,pages-1);
   const off=page*per,shown=items.slice(off,off+per);
-  g.style.gridTemplateColumns=`repeat(${cols},minmax(0,1fr))`;
+  g.style.gridTemplateColumns=`repeat(${cols},var(--cw))`;
   g.innerHTML=shown.map(({b,r},j)=>{const i=off+j;return `
     <div class="cell" data-id="${esc(b.id)}">
       <div class="top"><div class="name"><span class="rank">${i+1}</span>${esc(b.name)}</div><div class="ex ${cls(r.ret)}">${fmtP(r.ret)}</div></div>
@@ -493,15 +495,6 @@ function renderGrid(){
   const pg=$('pager');
   pg.innerHTML=pages>1?`<button id="pgPrev" ${page?'':'disabled'}>◀</button><span>${page+1} / ${pages}</span><button id="pgNext" ${page<pages-1?'':'disabled'}>▶</button>`:'';
   if(pages>1){$('pgPrev').onclick=()=>{page--;renderGrid();scrollTo(0,0)};$('pgNext').onclick=()=>{page++;renderGrid();scrollTo(0,0)}}
-  const c0=g.querySelector('.cell');
-  if(c0){
-    const nonChart=c0.offsetHeight-c0.querySelector('.chart').offsetHeight;
-    const avail=innerHeight-(g.getBoundingClientRect().top+scrollY)-(pages>1?pg.offsetHeight+12:0)-20;
-    const ch=Math.floor((avail-10*(LAYOUT.rows-1))/LAYOUT.rows)-nonChart;
-    // 칸이 세로로 길쭉해지지 않게 차트 높이는 차트 폭의 0.65배를 넘지 않음(화면이 남으면 아래가 비어도 비율 유지)
-    const cw=c0.querySelector('.chart').clientWidth;
-    g.style.setProperty('--ch',Math.max(70,Math.min(ch,Math.round(cw*0.65)))+'px');
-  }
   g.querySelectorAll('.cell').forEach((el,j)=>{
     const i=off+j;const cv=el.querySelectorAll('canvas');const r=items[i].r;
     charts.push(priceChart(cv[0],r,true));
@@ -694,7 +687,8 @@ $('sortSel').onchange=e=>{sortMode=e.target.value;tblSort=null;page=0;renderGrid
 /* ---------- 화면 설정 ---------- */
 $('sCols').innerHTML=Array.from({length:12},(_,i)=>`<option value="${i+1}">${i+1}칸</option>`).join('');
 $('sRows').innerHTML=Array.from({length:6},(_,i)=>`<option value="${i+1}">${i+1}줄</option>`).join('');
-const sInfo=()=>{$('sInfo').textContent=`한 페이지 ${$('sCols').value*$('sRows').value}개 · 전체 ${baskets.length}개`};
+const sInfo=()=>{const g=$('grid'),cw=parseFloat(g.style.getPropertyValue('--cw'))||300,mx=Math.max(1,Math.floor(((g.clientWidth||innerWidth-48)+10)/(cw+10)));
+  const c=Math.min(+$('sCols').value,mx);$('sInfo').textContent=`한 페이지 ${c*$('sRows').value}개 · 전체 ${baskets.length}개 · 지금 화면에서는 가로 최대 ${mx}칸`};
 $('sCols').onchange=$('sRows').onchange=sInfo;
 $('btnSet').onclick=()=>{$('sCols').value=LAYOUT.cols;$('sRows').value=LAYOUT.rows;sInfo();$('setOv').classList.add('show')};
 $('sCancel').onclick=()=>$('setOv').classList.remove('show');
