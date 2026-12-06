@@ -201,7 +201,7 @@ th{font-weight:500;color:var(--ink2);font-size:12px}
 
 <!-- 상세 -->
 <div class="overlay" id="detOv">
-  <div class="dialog" role="dialog" aria-labelledby="detTitle" style="max-width:880px">
+  <div class="dialog" role="dialog" aria-labelledby="detTitle" style="max-width:580px">
     <div class="dhead">
       <div>
         <h2 id="detTitle"></h2>
@@ -211,12 +211,12 @@ th{font-weight:500;color:var(--ink2);font-size:12px}
     </div>
     <div class="kpis" id="detKpis"></div>
     <div class="legend"><span><span class="sw"></span>내 합성지수</span><span id="detBenchLg"><span class="sw b"></span>벤치마크</span><span><span class="sw o"></span>강세 구간</span><span><span class="sw u"></span>약세 구간</span></div>
-    <div style="position:relative;height:320px"><canvas id="detMain"></canvas></div>
+    <div style="position:relative;height:300px"><canvas id="detMain"></canvas></div>
     <div style="display:flex;align-items:center;gap:8px;margin:18px 0 6px">
       <h3 style="font-size:14px;margin:0">구성 종목별 기여도</h3>
       <button class="ghost" id="detEdit" title="구성 종목·비중 수정" style="padding:2px 8px">⚙ 종목 수정</button>
     </div>
-    <table id="detTable" style="table-layout:fixed;width:auto"><colgroup><col style="width:220px"><col style="width:80px"><col style="width:110px"><col style="width:100px"></colgroup><tbody></tbody></table>
+    <table id="detTable" style="table-layout:fixed;width:100%"><colgroup><col style="width:44%"><col style="width:16%"><col style="width:20%"><col style="width:20%"></colgroup><tbody></tbody></table>
     <div class="meta" style="margin-top:6px">기여도 = 해당 종목이 바스켓 누적수익률에 기여한 %p (매일 리밸런싱 기준, 합계 = 바스켓 수익률)</div>
   </div>
 </div>
