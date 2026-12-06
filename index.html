@@ -418,7 +418,7 @@ function renderGrid(){
   g.innerHTML=items.map(({b,r},i)=>`
     <div class="cell" data-id="${esc(b.id)}">
       <div class="top"><div class="name"><span class="rank">${i+1}</span>${esc(b.name)}</div><div class="ex ${cls(r.ret)}">${fmtP(r.ret)}</div></div>
-      <div class="sub"><span class="bn">${esc(nameOf(b.bench))}</span><span class="nb ${cls(r.bret)}">${fmtP(r.bret)}</span><span class="nb">/ 초과</span><span class="nb ${cls(r.excess)}">${fmtPP(r.excess)}</span></div>
+      <div class="sub"><span class="nb">vs</span><span class="bn">${esc(nameOf(b.bench))}</span><span class="nb ${cls(r.bret)}">${fmtP(r.bret)}</span><span class="nb">/ 초과</span><span class="nb ${cls(r.excess)}">${fmtPP(r.excess)}</span></div>
       <div class="legend"><span><span class="sw"></span>내 합성지수</span><span><span class="sw b"></span>${esc(nameOf(b.bench))}</span></div>
       <div class="chart"><canvas></canvas></div>
       <div class="foot"><span>${b.holds.length}종목</span>
