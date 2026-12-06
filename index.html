@@ -54,27 +54,31 @@ main{padding:16px 24px 24px}
 .rtbl tbody tr:hover td{background:var(--bg)}
 .rtbl td.ex{font-size:14px}
 .rtbl th:nth-child(2),.rtbl th[data-k=bench]{text-align:left}
-.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(max(340px,calc((100% - 48px)/4)),1fr));gap:16px}
-.cell .chart{position:relative;aspect-ratio:2.1/1;min-height:160px}
-.cell{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px 10px;cursor:pointer;transition:border-color .15s}
+/* 격자: 한 줄 최대 10칸, 칸 최소 220px (좁은 화면에서는 자동으로 칸 수가 줄어듦) */
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(max(220px,calc((100% - 90px)/10)),1fr));gap:10px}
+.cell .chart{position:relative;aspect-ratio:1.45/1;min-height:130px}
+.cell{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 10px 6px;cursor:pointer;transition:border-color .15s}
 .cell:hover{border-color:var(--line2)}
 .cell .top{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
-.cell .name{font-weight:600;font-size:clamp(16px,.9vw,19px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.cell .rank{font-size:clamp(13px,.7vw,15px);color:var(--ink3);margin-right:6px;font-weight:500}
-.ex{font-weight:700;font-size:clamp(18px,1vw,22px);font-variant-numeric:tabular-nums;white-space:nowrap}
+.cell .name{font-weight:600;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cell .rank{font-size:12px;color:var(--ink3);margin-right:6px;font-weight:500}
+.ex{font-weight:700;font-size:16px;font-variant-numeric:tabular-nums;white-space:nowrap}
 .up{color:var(--up)}.dn{color:var(--dn)}
-.cell .sub{font-size:clamp(14px,.75vw,16px);color:var(--ink2);margin:2px 0 6px;font-variant-numeric:tabular-nums;display:flex;gap:4px;white-space:nowrap;min-width:0}
+.cell .sub{font-size:13px;color:var(--ink2);margin:2px 0 4px;font-variant-numeric:tabular-nums;line-height:1.4}
+.cell .sub .l1,.cell .sub .l2{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.glg{font-size:12px;margin:0 0 0 8px}
 .cell .sub .bn{overflow:hidden;text-overflow:ellipsis;min-width:0}
 .cell .sub .nb{flex-shrink:0}
-.cell .legend{white-space:nowrap;overflow:hidden;font-size:clamp(13px,.7vw,15px)}
+.cell .legend{white-space:nowrap;overflow:hidden;font-size:12px;gap:8px}
 .legend{display:flex;gap:12px;font-size:11px;color:var(--ink2);margin-bottom:2px}
 .sw{display:inline-block;width:14px;height:0;border-top:2px solid var(--basket);vertical-align:middle;margin-right:4px}
 .sw.b{border-top:2px solid var(--bench)}
 .sw.o{width:12px;height:10px;border:0;background:var(--out-bg);border-radius:2px}
 .sw.u{width:12px;height:10px;border:0;background:var(--under-bg);border-radius:2px}
 .plabel{font-size:11px;color:var(--ink3);margin-top:4px}
-.cell .foot{display:flex;justify-content:space-between;align-items:center;margin-top:4px;font-size:clamp(13px,.7vw,15px);color:var(--ink3)}
-.cell .foot .acts{display:flex;gap:2px}
+.cell .foot{display:flex;justify-content:space-between;align-items:center;margin-top:2px;font-size:12px;color:var(--ink3)}
+.cell .foot .acts{display:flex;gap:0}
+.cell .foot .acts button{padding:3px 5px}
 .empty{padding:40px;text-align:center;color:var(--ink2);border:1px dashed var(--line2);border-radius:12px}
 .banner{margin:12px 24px 0;padding:10px 14px;border-radius:10px;border:1px solid var(--accent);display:flex;gap:12px;align-items:center;flex-wrap:wrap}
 .overlay{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:flex-start;justify-content:center;z-index:20;overflow:auto;padding:40px 16px}
@@ -128,6 +132,7 @@ th{font-weight:500;color:var(--ink2);font-size:12px}
   </select>
   <div class="seg" id="viewSeg" aria-label="보기 방식"><button data-v="chart">📈 차트</button><button data-v="table">📋 표</button></div>
   <span class="spacer"></span>
+  <div class="legend glg"><span><span class="sw"></span>내 합성지수</span><span><span class="sw b"></span>벤치마크</span><span><span class="sw o"></span>강세</span><span><span class="sw u"></span>약세</span></div>
   <span class="meta" id="baseInfo"></span>
 </div>
 
@@ -371,7 +376,7 @@ function toast(msg){const t=$('toast');t.textContent=msg;t.classList.add('show')
 
 function axisOpts(small){
   return {x:{display:!small,ticks:{color:css('--ink3'),maxTicksLimit:6,font:{size:small?12:12}},grid:{display:false},border:{color:css('--line2')}},
-          y:{position:'right',ticks:{color:css('--ink2'),maxTicksLimit:small?3:5,font:{size:small?12:12}},grid:{color:css('--line')},border:{display:false}}};
+          y:{position:'right',ticks:{color:css('--ink2'),maxTicksLimit:small?3:5,font:{size:small?11:12}},grid:{color:css('--line')},border:{display:false}}};
 }
 /* 강세/약세 배경 띠: 차트 영역 위~아래 전체 높이를 칠함
    강세(내 지수 > 벤치마크, 누적 초과수익 > 0) = 옅은 빨강 / 약세(<0) = 옅은 파랑 */
@@ -418,8 +423,7 @@ function renderGrid(){
   g.innerHTML=items.map(({b,r},i)=>`
     <div class="cell" data-id="${esc(b.id)}">
       <div class="top"><div class="name"><span class="rank">${i+1}</span>${esc(b.name)}</div><div class="ex ${cls(r.ret)}">${fmtP(r.ret)}</div></div>
-      <div class="sub"><span class="nb">vs</span><span class="bn">${esc(nameOf(b.bench))}</span><span class="nb ${cls(r.bret)}">${fmtP(r.bret)}</span><span class="nb">/ 초과</span><span class="nb ${cls(r.excess)}">${fmtPP(r.excess)}</span></div>
-      <div class="legend"><span><span class="sw"></span>내 합성지수</span><span><span class="sw b"></span>${esc(nameOf(b.bench))}</span></div>
+      <div class="sub"><div class="l1">vs ${esc(nameOf(b.bench))}</div><div class="l2"><span class="${cls(r.bret)}">${fmtP(r.bret)}</span> / 초과 <span class="${cls(r.excess)}">${fmtPP(r.excess)}</span></div></div>
       <div class="chart"><canvas></canvas></div>
       <div class="foot"><span>${b.holds.length}종목</span>
         <span class="acts">
