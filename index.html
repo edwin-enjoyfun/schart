@@ -37,8 +37,9 @@ header h1{font-size:18px;margin:0;font-weight:600}
 .seg button.on{background:var(--ink);color:var(--bg)}
 .meta{font-size:12px;color:var(--ink3)}
 main{padding:16px 24px 24px}
-.tblwrap{background:var(--card);border:1px solid var(--line);border-radius:12px;overflow-x:auto}
-.rtbl{font-size:13px;min-width:860px}
+.tblwrap{background:var(--card);border:1px solid var(--line);border-radius:12px;overflow-x:auto;width:max-content;max-width:100%}
+.rtbl{font-size:13px;table-layout:fixed;width:auto}
+.rtbl td.nm,.rtbl td.bn{overflow:hidden;text-overflow:ellipsis}
 .rtbl th{padding:10px 10px;white-space:nowrap;cursor:pointer;user-select:none;border-bottom:1px solid var(--line2)}
 .rtbl th:hover{color:var(--ink)}
 .rtbl th.nosort{cursor:default}
@@ -455,13 +456,16 @@ const TCOLS=[
   {k:'bret',l:'기간수익률',v:x=>x.r.bret},
   {k:'excess',l:'초과수익',v:x=>x.r.excess,sep:1},
   {k:'n',l:'종목수',v:x=>x.b.holds.length}];
+// 열 너비 고정(px): #, 바스켓, 기준가, 전일대비, 기간수익률, 벤치마크, 전일대비, 기간수익률, 초과수익, 종목수
+const TW=[44,190,90,150,100,170,90,100,110,70];
 const arrow=v=>v>0?'▲':v<0?'▼':'';
 function renderTable(items){
   if(tblSort){const c=TCOLS.find(c=>c.k===tblSort.k);
     items.sort((a,z)=>{const x=c.v(a),y=c.v(z);return (typeof x==='string'?x.localeCompare(y,'ko'):x-y)*tblSort.dir})}
   const pl=PERIODS.find(p=>p[0]===period)[1];
   const th=c=>`<th data-k="${c.k}" class="${c.sep?'sep':''}">${c.l}${tblSort&&tblSort.k===c.k?`<span class="ar">${tblSort.dir>0?'▲':'▼'}</span>`:''}</th>`;
-  $('tbl').innerHTML=`<div class="tblwrap"><table class="rtbl">
+  $('tbl').innerHTML=`<div class="tblwrap"><table class="rtbl" style="width:${TW.reduce((a,b)=>a+b,0)}px">
+    <colgroup>${TW.map(w=>`<col style="width:${w}px">`).join('')}</colgroup>
     <thead><tr><th class="rk nosort">#</th>${TCOLS.map(th).join('')}</tr></thead>
     <tbody>${items.map(({b,r},i)=>`<tr data-i="${i}">
       <td class="rk">${i+1}</td>
@@ -469,7 +473,7 @@ function renderTable(items){
       <td>${r.level.toFixed(2)}</td>
       <td class="${cls(r.dpct)}">${arrow(r.dchg)}${Math.abs(r.dchg).toFixed(2)} (${fmtP(r.dpct)})</td>
       <td class="${cls(r.ret)}">${fmtP(r.ret)}</td>
-      <td class="sep" style="text-align:left">${esc(nameOf(b.bench))}</td>
+      <td class="sep bn" style="text-align:left">${esc(nameOf(b.bench))}</td>
       <td class="${cls(r.bdpct)}">${fmtP(r.bdpct)}</td>
       <td class="${cls(r.bret)}">${fmtP(r.bret)}</td>
       <td class="sep ex ${cls(r.excess)}"><b>${fmtPP(r.excess)}</b></td>
